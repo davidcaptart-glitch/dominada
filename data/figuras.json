@@ -41,6 +41,7 @@
       "resumen": "Colgado de la barra, cuerpo recto y horizontal, mirando al techo.",
       "cuidado": "Trabaja con los codos estirados pero activos. Si notas dolor en el codo, vuelve un paso atrás.",
       "tipos": ["tiron", "pierna", "tiron_empuje", "completa_a", "completa_b"],
+      "ritmo": 3,
       "construye": {
         "tiron_v": "Fuerza de dorsal y de agarre.",
         "tiron_h": "Mantener las escápulas atrás con el cuerpo horizontal.",
@@ -76,6 +77,7 @@
       "resumen": "Colgado con los brazos por detrás, cuerpo recto y horizontal, mirando al suelo.",
       "cuidado": "Estira mucho hombros y bíceps. No tengas prisa con los primeros pasos y para si notas un pinchazo.",
       "tipos": ["tiron", "pierna", "tiron_empuje", "completa_a", "completa_b"],
+      "ritmo": 3,
       "construye": {
         "tiron_v": "Agarre y fuerza para entrar y salir de la posición.",
         "fondos": "Hombros fuertes con los brazos por detrás.",
@@ -113,6 +115,7 @@
       "resumen": "Todo el cuerpo horizontal en el aire, apoyado solo en las manos.",
       "cuidado": "Es la más larga de todas: cuenta en años, no en meses. Calienta bien muñecas y codos.",
       "tipos": ["empuje", "pierna", "tiron_empuje", "completa_a", "completa_b"],
+      "ritmo": 3,
       "construye": {
         "empuje": "Hombro fuerte con el cuerpo inclinado hacia delante.",
         "fondos": "Sostener todo tu peso con los brazos rectos.",

@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import * as L from "../js/logica.js";
+import * as E from "../js/estado.js";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const leer = f => JSON.parse(readFileSync(join(raiz, "data", f), "utf8"));
@@ -150,7 +151,7 @@ const una = (e0, e1) => L.cerrarSesion(cat, e0, { fecha: lunes, tipo: "tiron", e
 let f1 = una(eF, { paso: 0, modo: "prueba", series: [15] });
 t("sin base: espera en el paso superado", f1.estado.cadenas.front_lever.paso === 0 && !f1.estado.cadenas.front_lever.calibrar && f1.cambios[0].tipo === "espera", JSON.stringify(f1.cambios));
 t("sin base: no ofrece probar el siguiente", L.ejercicio(cat, eF, "front_lever").siguiente === null);
-f1 = una({ ...f1.estado, cadenas: { ...base.cadenas, front_lever: f1.estado.cadenas.front_lever } }, { paso: 0, series: [12, 12, 12] });
+f1 = una({ ...f1.estado, cadenas: { ...base.cadenas, front_lever: { ...f1.estado.cadenas.front_lever, sesiones: 2 } } }, { paso: 0, series: [12, 12, 12] });
 t("al llegar la base: sube", f1.estado.cadenas.front_lever.paso === 1 && f1.cambios[0].tipo === "sube");
 f1 = L.cerrarSesion(cat, { ...eF, cadenas: { ...eF.cadenas, core: alto("core", 1), tiron_v: L.colocar(cat, "tiron_v", 4) } }, { fecha: lunes, tipo: "tiron", ejercicios: [
   { cadena: "front_lever", paso: 0, modo: "prueba", series: [15] }, { cadena: "tiron_v", paso: 4, modo: "prueba", series: [6] }] });
@@ -162,6 +163,91 @@ f1 = una(casi, { paso: 5, series: [3, 3, 3] });
 t("figura conseguida con el mínimo del último paso", f1.estado.logros.front_lever === lunes && f1.cambios[0].tipo === "logro" && L.progresoFigura(cat, f1.estado, "front_lever").pct === 100);
 t("el logro solo se anuncia una vez", !una(f1.estado, { paso: 5, series: [4, 4, 4] }).cambios.some(x => x.tipo === "logro"));
 t("con un ejercicio sustituto no se da por conseguida", !una({ ...casi, config: { ...casi.config, equipo: [] } }, { paso: 5, series: [9, 9, 9] }).estado.logros.front_lever);
+
+/* --- Figuras de brazos rectos: ritmo mínimo --- */
+t("tienen ritmo solo las de brazos rectos", cat.figuras.filter(f => f.ritmo).map(f => f.id).join() === "front_lever,back_lever,planche");
+const conBase = id => { const e0 = L.elegirFigura(cat, est, id); return { ...e0, cadenas: { ...Object.fromEntries(cat.cadenas.map(c => [c.id, alto(c.id, c.pasos.length - 1)])), [id]: e0.cadenas[id] } }; };
+/** Entrena la figura cada `cada` días, siempre al tope y marcando «Fácil». Devuelve los días y sesiones de cada paso. */
+const alTope = (id, cada) => {
+  let e0 = conBase(id); e0.cadenas[id] = { ...e0.cadenas[id], calibrar: false };
+  const pasos = L.figura(cat, id).pasos, subidas = [];
+  for (let n = 0; n < 200 && e0.cadenas[id].paso < pasos.length - 1; n++) {
+    const i = e0.cadenas[id].paso, fecha = L.sumarDias(lunes, n * cada);
+    e0 = L.cerrarSesion(cat, e0, { fecha, tipo: "tiron", ejercicios: [{ cadena: id, paso: i, modo: "normal", series: Array(3).fill(pasos[i].rango[1]), sensacion: "facil" }] }).estado;
+    if (e0.cadenas[id].paso > i) subidas.push({ n: n + 1, dia: n * cada });
+  }
+  return subidas;
+};
+for (const id of ["front_lever", "back_lever", "planche"]) {
+  for (const cada of [1, 3]) {
+    const ss = alTope(id, cada);
+    t(`${id} cada ${cada} días: llega al final`, ss.length === L.figura(cat, id).pasos.length - 1, JSON.stringify(ss));
+    t(`${id} cada ${cada} días: mínimo 3 sesiones por paso`, ss.every((x, k) => x.n - (ss[k - 1]?.n ?? 0) >= 3));
+    t(`${id} cada ${cada} días: mínimo una semana entre subidas`, ss.every((x, k) => !k || x.dia - ss[k - 1].dia >= 7));
+  }
+}
+t("handstand no lleva freno", alTope("handstand", 1).at(-1).n === 5);
+const cierra = (e0, x, fecha = lunes) => L.cerrarSesion(cat, e0, { fecha, tipo: "tiron", ejercicios: [{ cadena: "front_lever", nombre: "x", sensacion: "facil", modo: "normal", ...x }] });
+let fr = cierra(conBase("front_lever"), { paso: 0, modo: "prueba", series: [15] });
+t("primera prueba libre: quien tiene nivel sube", fr.estado.cadenas.front_lever.paso === 1 && fr.estado.cadenas.front_lever.calibrar);
+t("primera prueba: ofrece probar el siguiente", !!L.ejercicio(cat, conBase("front_lever"), "front_lever").siguiente);
+fr = cierra(fr.estado, { paso: 3, modo: "prueba", series: [8] });
+t("y puede medir varios pasos el mismo día", fr.estado.cadenas.front_lever.paso === 3 && fr.estado.cadenas.front_lever.sesiones === 0);
+const vuelta = { ...fr.estado, cadenas: { ...fr.estado.cadenas, front_lever: { ...fr.estado.cadenas.front_lever, calibrar: true } } };
+t("prueba tras una pausa: no ofrece saltar", L.ejercicio(cat, vuelta, "front_lever").siguiente === null);
+fr = cierra(vuelta, { paso: 3, modo: "prueba", series: [20] });
+t("prueba tras una pausa: no se salta el ritmo", fr.estado.cadenas.front_lever.paso === 3 && fr.cambios[0].tipo === "espera" && !fr.estado.cadenas.front_lever.calibrar);
+t("el aviso dice cuántas sesiones quedan", fr.cambios[0].texto.includes("3 sesiones más"), fr.cambios[0].texto);
+
+/* --- Descanso --- */
+t("descanso: cadenas de 1 a 3 min", L.descansoDe(cat, "tiron_v", 0) === 60 && L.descansoDe(cat, "tiron_v", 12) === 180);
+t("descanso: figuras de 1,5 a 3 min", L.descansoDe(cat, "planche", 0) === 90 && L.descansoDe(cat, "planche", 5) === 180);
+for (const c of [...cat.cadenas, ...cat.figuras]) t(`descanso de ${c.id}: nunca baja y va de 30 en 30`,
+  c.pasos.every((p, i) => { const d = L.descansoDe(cat, c.id, i); return d % 30 === 0 && (!i || d >= L.descansoDe(cat, c.id, i - 1)); }));
+t("la sesión usa ese descanso", L.ejercicio(cat, est, "tiron_v").descanso === L.descansoDe(cat, "tiron_v", 4));
+
+/* --- Datos guardados: versiones anteriores y catálogo que crece --- */
+const v1 = JSON.parse(JSON.stringify({ ...est, version: 1, cadenas: { ...est.cadenas, front_lever: alto("front_lever", 2) }, figura: "front_lever",
+  aviso: { tipo: "pausa", texto: "x", antes: { tiron_v: alto("tiron_v", 4) } } }));
+const nuevo = structuredClone(cat);   // catálogo futuro: un paso nuevo delante y una cadena más
+nuevo.cadenas.find(c => c.id === "tiron_v").pasos.splice(2, 0, { ...cat.cadenas[0].pasos[0], id: "nuevo" });
+nuevo.cadenas.push({ ...cat.cadenas[0], id: "bisagra" });
+let ab = E.abrirEstado(cat, v1);
+t("v1 se abre igual", Object.entries(v1.cadenas).every(([id, x]) => JSON.stringify(ab.cadenas[id]) === JSON.stringify(x)) && ab.version === 2);
+ab = E.abrirEstado(nuevo, v1);
+t("v1 con un paso nuevo delante: mismo ejercicio", L.paso(nuevo, "tiron_v", ab.cadenas.tiron_v.paso).id === "supinas" && ab.aviso.antes.tiron_v.paso === 5);
+t("cadena nueva: empieza en su primer paso con prueba", ab.cadenas.bisagra.paso === 0 && ab.cadenas.bisagra.calibrar);
+t("y el plan funciona", !!L.planDeHoy(nuevo, ab, lunes).sesion);
+const v2 = JSON.parse(JSON.stringify(E.sellarEstado(cat, E.abrirEstado(cat, v1))));
+t("v2 con un paso nuevo delante: mismo ejercicio", E.abrirEstado(nuevo, v2).cadenas.tiron_v.paso === 5 && v2.cadenas.tiron_v.pasoId === "supinas");
+t("guardar y abrir no cambia nada", JSON.stringify(E.abrirEstado(cat, v2)) === JSON.stringify(E.abrirEstado(cat, v1)));
+t("un paso retirado: el más cercano y se mide otra vez", E.abrirEstado(cat, { ...v2, cadenas: { ...v2.cadenas, core: { ...v2.cadenas.core, paso: 99, pasoId: "ya_no_existe" } } }).cadenas.core.calibrar);
+const sv = [{ id: "a", fecha: lunes, ejercicios: [{ cadena: "tiron_v", paso: 4, pasoId: "supinas", series: [5] }, { cadena: "retirada", paso: 0, series: [5] }] }];
+t("el historial también sigue al ejercicio", L.historial(nuevo, E.abrirSesiones(nuevo, sv), "tiron_v")[0].paso === 5 && E.abrirSesiones(nuevo, sv)[0].ejercicios.length === 1);
+const bor = { fecha: lunes, ejercicios: [{ cadena: "tiron_v", paso: 4, pasoId: "supinas", pruebas: [{ paso: 3, valor: 9 }] }] };
+t("la sesión a medias también", E.abrirBorrador(nuevo, bor).ejercicios[0].paso === 5 && E.abrirBorrador(nuevo, bor).ejercicios[0].pruebas[0].paso === 4 && E.abrirBorrador(cat, undefined) === null);
+for (const c of [...cat.cadenas, ...cat.figuras]) for (const id of E.PASOS_V1[c.id] || []) t(`el paso antiguo ${c.id}/${id} sigue existiendo`, c.pasos.some(p => p.id === id));
+
+/* --- Copias de seguridad --- */
+const copia = JSON.parse(JSON.stringify({ app: "dominada", formato: 1, estado: v1, sesiones: [{ id: "a", ...hecho, minutos: 30, cambios: c1.cambios }] }));
+const lee = (cambiar = () => {}, catalogo = cat) => { const d = structuredClone(copia); cambiar(d, d.estado); try { return E.leerCopia(catalogo, d); } catch (err) { return err.message; } };
+t("copia antigua: se acepta y se pone al día", lee().estado?.version === 2 && lee().estado.cadenas.tiron_v.pasoId === "supinas" && lee().sesiones.length === 1, JSON.stringify(lee()).slice(0, 200));
+t("copia nueva: ida y vuelta", JSON.stringify(E.leerCopia(cat, { ...copia, ...lee() })) === JSON.stringify(lee()));
+t("copia antigua con catálogo nuevo", lee(undefined, nuevo).estado?.cadenas.tiron_v.paso === 5 && !!lee(undefined, nuevo).estado.cadenas.bisagra);
+t("copia sin sesiones hechas", lee(d => { d.sesiones = []; }).sesiones?.length === 0);
+const malas = {
+  "vacía": d => { delete d.estado; }, "de otra app": d => { d.app = "taper"; }, "de una versión más nueva": (d, x) => { x.version = 99; },
+  "sin configuración": (d, x) => { delete x.config; }, "sin días": (d, x) => { x.config.dias = []; }, "día imposible": (d, x) => { x.config.dias = [7]; },
+  "sin una cadena": (d, x) => { delete x.cadenas.core; }, "paso inexistente": (d, x) => { x.cadenas.tiron_v.paso = 99; },
+  "objetivo nulo": (d, x) => { x.cadenas.empuje.objetivo = null; }, "cadena desconocida": (d, x) => { x.cadenas.otra = x.cadenas.core; },
+  "figura sin nivel": (d, x) => { x.figura = "planche"; }, "turno negativo": (d, x) => { x.turno = -1; }, "aviso roto": (d, x) => { x.aviso = { tipo: "pausa" }; },
+  "logro sin fecha": (d, x) => { x.logros = { planche: "ayer" }; }, "sin lista de sesiones": d => { delete d.sesiones; },
+  "sesión sin fecha": d => { delete d.sesiones[0].fecha; }, "fecha imposible": d => { d.sesiones[0].fecha = "2026-02-31"; },
+  "serie que no es número": d => { d.sesiones[0].ejercicios[0].series = ["<b>8</b>"]; }, "minutos con código": d => { d.sesiones[0].minutos = "<img>"; },
+  "sesiones repetidas": d => { d.sesiones.push(d.sesiones[0]); }
+};
+for (const [que, f] of Object.entries(malas)) t(`copia ${que}: se rechaza con un mensaje claro`, typeof lee(f) === "string" && /copia/.test(lee(f)), JSON.stringify(lee(f)).slice(0, 120));
+for (const x of [null, [], 3, "hola", { app: "dominada", estado: 5 }]) { let m = ""; try { E.leerCopia(cat, x); } catch (err) { m = err.message; } t(`copia que es ${JSON.stringify(x)}: se rechaza`, /copia/.test(m), m); }
 
 /* --- Pausas y semana mala --- */
 const listo = { ...est, cadenas: Object.fromEntries(Object.keys(est.cadenas).map(id => [id, { ...est.cadenas[id], calibrar: false, fallos: 1 }])) };

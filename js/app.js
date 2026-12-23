@@ -1,8 +1,9 @@
 /* Dominada · interfaz: configuración inicial, hoy, sesión, árbol, figuras, progreso, gráficas y ajustes. */
 import * as L from "./logica.js";
 import * as DB from "./db.js";
+import * as E from "./estado.js";
 
-export const VERSION_APP = 3;   // súbela junto a VERSION en sw.js en cada cambio
+export const VERSION_APP = 4;   // súbela junto a VERSION en sw.js en cada cambio
 
 const $app = document.getElementById("app");
 const $nav = document.getElementById("nav");
@@ -19,12 +20,12 @@ const cuando = (iso, desde) => {
   return n === 0 ? "hoy" : n === 1 ? "mañana" : `el ${L.DIAS[L.diaSemana(iso)].toLowerCase()}`;
 };
 const hoy = () => L.hoyISO();
-const guardarEstado = () => DB.guardar("estado", A.estado);
+const guardarEstado = () => DB.guardar("estado", E.sellarEstado(A.cat, A.estado));
 const guardarBorrador = () => (A.borrador ? DB.guardar("borrador", A.borrador) : DB.borrar("borrador"));
 function aviso(texto) {
   const t = document.createElement("div");
   t.className = "toast"; t.textContent = texto; document.body.append(t);
-  setTimeout(() => t.remove(), 2600);
+  setTimeout(() => t.remove(), Math.max(2600, texto.length * 60));   // los largos, más tiempo para leerlos
 }
 const ir = ruta => { if (location.hash !== "#" + ruta) location.hash = ruta; else pintar(); };
 
@@ -32,9 +33,9 @@ const ir = ruta => { if (location.hash !== "#" + ruta) location.hash = ruta; els
 async function iniciar() {
   const [cat, fig] = await Promise.all(["data/catalogo.json", "data/figuras.json"].map(async r => (await fetch(r)).json()));
   A.cat = { ...cat, figuras: fig.figuras };
-  A.estado = await DB.leer("estado");
-  A.borrador = await DB.leer("borrador");
-  A.sesiones = (await DB.sesiones()).sort((a, b) => (a.id < b.id ? 1 : -1));
+  A.estado = E.abrirEstado(A.cat, await DB.leer("estado"));
+  A.borrador = E.abrirBorrador(A.cat, await DB.leer("borrador"));
+  A.sesiones = E.abrirSesiones(A.cat, await DB.sesiones()).sort((a, b) => (a.id < b.id ? 1 : -1));
   if (!A.estado) A.alta = { paso: 0, equipo: [], dias: [0, 2, 4], niveles: {} };
   window.addEventListener("hashchange", pintar);
   pintar();
@@ -574,7 +575,7 @@ function vFigura(id) {
       : `<button class="btn principal" data-acc="elegir-figura" data-figura="${id}">Elegir como objetivo</button>
          ${A.estado.figura ? `<p class="nota centro">Sustituye a ${esc(L.figura(A.cat, A.estado.figura).nombre)}. Lo avanzado se conserva.</p>` : ""}`}
     <h2>Base que necesitas</h2><ul class="reqs">${reqs}</ul>
-    <h2>Pasos de la figura</h2><ol class="reqs">${pasos}</ol>
+    <h2>Pasos de la figura</h2>${f.ritmo ? `<p class="nota">Con los brazos rectos, codos y hombros necesitan tiempo: al menos ${f.ritmo} sesiones y una semana en cada paso.</p>` : ""}<ol class="reqs">${pasos}</ol>
     ${final.sustituto || g.compras.length ? `<h2>Equipo opcional</h2><div class="tarjeta">
       ${final.sustituto ? `<p>Con lo que tienes puedes prepararla con variantes, pero no hacer la figura completa.</p>` : ""}
       ${g.compras.map(c => `<p><b>${esc(c.ids.map(x => A.cat.equipos[x].nombre).join(" o "))}.</b> ${esc(c.para)}</p>`).join("")}
@@ -654,11 +655,11 @@ document.addEventListener("click", async ev => {
     case "sens": e.sensacion = el.dataset.k; await guardarBorrador(); return pintarSesionParcial();
     case "saltar": e.saltado = !e.saltado; await guardarBorrador(); return pintarSesionParcial();
     case "probar-sig": {
-      e.pruebas.push({ paso: e.paso, valor: Number(e.valores[0]) });
+      e.pruebas.push({ paso: e.paso, pasoId: e.pasoId, valor: Number(e.valores[0]) });
       const p = L.paso(A.cat, e.cadena, e.paso + 1), sig = L.siguienteNombre(A.cat, A.estado, e.cadena, e.paso + 1);
       const v = L.variante(p, A.estado.config.equipo);
       Object.assign(e, { paso: e.paso + 1, pasoId: p.id, pasoNombre: p.nombre, nombre: v.nombre, nota: v.nota, tecnica: p.tecnica,
-        unidad: p.unidad, lado: !!p.lado, rango: p.rango, descanso: p.unidad === "seg" ? 90 : 120, valores: [""], hechas: [], lados: {},
+        unidad: p.unidad, lado: !!p.lado, rango: p.rango, descanso: L.descansoDe(A.cat, e.cadena, e.paso + 1), valores: [""], hechas: [], lados: {},
         siguiente: sig });
       await guardarBorrador(); return pintarSesionParcial();
     }
@@ -725,11 +726,15 @@ document.addEventListener("change", async ev => {
   }
   if (el.dataset.acc === "importar" && el.files[0]) {
     try {
-      const datos = JSON.parse(await el.files[0].text());
-      if (!confirm("Se sustituirán los datos de este móvil por los de la copia. ¿Seguir?")) return;
-      await DB.restaurar(datos);
+      const texto = await el.files[0].text();
+      let datos;
+      try { datos = JSON.parse(texto); } catch { throw new Error("No se ha podido leer el archivo. Tus datos no han cambiado."); }
+      const copia = E.leerCopia(A.cat, datos);   // se comprueba entera antes de preguntar y de tocar nada
+      if (!confirm(`La copia está bien y tiene ${copia.sesiones.length === 1 ? "1 sesión" : `${copia.sesiones.length} sesiones`}. Sustituirá todos los datos de este móvil. ¿Seguir?`)) return;
+      await DB.restaurar(copia);
       location.hash = "hoy"; location.reload();
     } catch (err) { aviso(err.message || "No se ha podido leer el archivo."); }
+    finally { el.value = ""; }   // para poder elegir otra vez el mismo archivo
   }
   if (el.dataset.valor !== undefined && A.borrador?.ejercicios[+el.closest(".ej").dataset.i].modo === "prueba") pintarSesionParcial();   // por si aparece «probar siguiente»
 });

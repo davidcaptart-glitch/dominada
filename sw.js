@@ -1,6 +1,6 @@
 // Service worker de Dominada: guarda la app para usarla sin conexión.
 // Al cambiar cualquier archivo, sube VERSION aquí y VERSION_APP en js/app.js (las pruebas lo comprueban).
-const VERSION = "dominada-v3";
+const VERSION = "dominada-v4";
 const SHELL = [
   "./",
   "index.html",
@@ -8,6 +8,7 @@ const SHELL = [
   "css/app.css",
   "js/app.js",
   "js/db.js",
+  "js/estado.js",
   "js/logica.js",
   "data/catalogo.json",
   "data/figuras.json",

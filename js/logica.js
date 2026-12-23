@@ -4,6 +4,7 @@
 export const SERIES = 3;              // series normales por ejercicio
 export const SERIES_DESCARGA = 2;     // series en una sesión de descarga
 export const SESIONES_ESTANCADO = 3;  // sesiones seguidas sin avanzar que disparan una descarga
+export const DIAS_ENTRE_PASOS = 7;    // figuras con `ritmo`: días mínimos entre una subida de paso y la siguiente
 
 /* ---------- Fechas (siempre locales, lunes = 0) ---------- */
 export const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -69,7 +70,7 @@ export function colocar(cat, cadenaId, i = 0) {
 export function estadoInicial(cat, { equipo, dias, niveles = {} }) {
   const cadenas = {};
   for (const c of cat.cadenas) cadenas[c.id] = colocar(cat, c.id, Math.min(niveles[c.id] || 0, c.pasos.length - 1));
-  return { version: 1, config: { equipo: [...equipo], dias: [...dias].sort((a, b) => a - b) }, cadenas, turno: 0 };
+  return { version: 2, config: { equipo: [...equipo], dias: [...dias].sort((a, b) => a - b) }, cadenas, turno: 0 };
 }
 
 /* ---------- Figuras ---------- */
@@ -124,10 +125,20 @@ export function elegirFigura(cat, estado, figuraId) {
 /** Nombre del paso i+1 si existe y se puede probar ya (en las figuras, si las cadenas acompañan). */
 export function siguienteNombre(cat, estado, cadenaId, i) {
   const p = cadena(cat, cadenaId).pasos[i + 1];
+  if (figura(cat, cadenaId)?.ritmo && !primeraColocacion(estado.cadenas[cadenaId])) return null;   // sin saltar pasos en el día
   return p && !pideFalta(cat, estado.cadenas, p).length ? variante(p, estado.config.equipo).nombre : null;
 }
 
+/** Aún se está buscando el nivel con las primeras pruebas: `sesiones` no existe hasta que se mide. */
+const primeraColocacion = s => !!s?.calibrar && s.sesiones === undefined;
+
 /* ---------- La sesión de hoy ---------- */
+/** Descanso en segundos, de 30 en 30: crece con el paso. Cadenas, de 1 a 3 min; figuras, de 1,5 a 3 min. */
+export function descansoDe(cat, cadenaId, i) {
+  const desde = figura(cat, cadenaId) ? 90 : 60, ultimo = cadena(cat, cadenaId).pasos.length - 1;
+  return Math.round((desde + (180 - desde) * (i / ultimo)) / 30) * 30;
+}
+
 /** Qué ejercicio toca para una cadena: nombre según el equipo, series y objetivo (o prueba / descarga). */
 export function ejercicio(cat, estado, cadenaId) {
   const c = cadena(cat, cadenaId), s = estado.cadenas[cadenaId], p = c.pasos[s.paso];
@@ -139,7 +150,7 @@ export function ejercicio(cat, estado, cadenaId) {
   return {
     cadena: cadenaId, cadenaNombre: figura(cat, cadenaId) ? `Figura: ${c.nombre}` : c.nombre, paso: s.paso, pasoId: p.id, pasoNombre: p.nombre,
     nombre: v.nombre, nota: v.nota, tecnica: p.tecnica, unidad: p.unidad, lado: !!p.lado, rango: p.rango,
-    series, objetivo, modo, descanso: p.unidad === "seg" ? 90 : 120,
+    series, objetivo, modo, descanso: descansoDe(cat, cadenaId, s.paso),
     siguiente: siguienteNombre(cat, estado, cadenaId, s.paso)
   };
 }
@@ -270,7 +281,7 @@ export function cerrarSesion(cat, estado, sesion) {
   const esFigura = e => !!figura(cat, e.cadena);
   for (const e of [...sesion.ejercicios.filter(x => !esFigura(x)), ...sesion.ejercicios.filter(esFigura)]) {
     let r = regular(cat, e.cadena, cadenas[e.cadena], e);
-    if (r.cambio && esFigura(e)) r = regularFigura(cat, cadenas, e, r);
+    if (r.cambio && esFigura(e)) r = regularFigura(cat, cadenas, e, r, sesion.fecha);
     cadenas[e.cadena] = r.cadena;
     if (r.cambio) cambios.push({ cadena: e.cadena, nombre: e.nombre, ...r.cambio });
     if (r.cambio && esFigura(e) && !logros[e.cadena] && figuraHecha(cat, estado.config.equipo, e)) {
@@ -282,19 +293,34 @@ export function cerrarSesion(cat, estado, sesion) {
   return { estado: { ...estado, cadenas, logros, turno: estado.turno + 1, aviso: null }, cambios };
 }
 
-/** Si la figura iba a subir a un paso para el que falta base, se queda en el actual, arriba del rango, hasta tenerla. */
-function regularFigura(cat, cadenas, e, r) {
-  const antes = e.paso ?? cadenas[e.cadena].paso;
-  if (r.cadena.paso <= antes) return r;
-  const destino = paso(cat, e.cadena, r.cadena.paso);
+/**
+ * Frena la subida de una figura. Se queda en el paso actual, arriba del rango, si falta base para el siguiente o,
+ * en las que tienen `ritmo` (brazos rectos), si aún no ha hecho ahí las sesiones y los días mínimos.
+ * Las primeras pruebas quedan libres, para que quien ya tiene nivel llegue a su paso.
+ * Lleva la cuenta en la cadena: `sesiones` hechas en el paso (sin contar pruebas) y `subio`, la fecha de la última subida.
+ */
+function regularFigura(cat, cadenas, e, r, fecha) {
+  const s = cadenas[e.cadena], antes = e.paso ?? s.paso, { ritmo } = figura(cat, e.cadena);
+  const libre = primeraColocacion(s);
+  const hechas = (s.sesiones || 0) + (e.modo === "prueba" || s.calibrar ? 0 : 1);
+  const contar = extra => ({ ...r, cadena: { ...r.cadena, ...extra } });
+  if (r.cadena.paso === antes) return contar({ sesiones: hechas });
+  if (r.cadena.paso < antes) return libre ? r : contar({ sesiones: 0 });
+
+  const p = paso(cat, e.cadena, antes), destino = paso(cat, e.cadena, r.cadena.paso);
+  const espera = motivo => ({
+    cadena: { ...r.cadena, paso: antes, objetivo: p.rango[1], calibrar: false, mejor: Math.max(...nums(e.series)), sesiones: hechas },
+    cambio: { tipo: "espera", texto: `Paso superado. ${motivo} Mientras, mantienes ${fmt(SERIES, p.rango[1], p.unidad)}.` }
+  });
   const falta = pideFalta(cat, cadenas, destino);
-  if (!falta.length) return r;
-  const p = paso(cat, e.cadena, antes);
-  const base = falta.map(f => `${f.pasoNombre} (${f.nombre.toLowerCase()})`).join(" y ");
-  return {
-    cadena: { ...r.cadena, paso: antes, objetivo: p.rango[1], calibrar: false, mejor: Math.max(...nums(e.series)) },
-    cambio: { tipo: "espera", texto: `Paso superado. Para ${destino.nombre} te falta base: llega a ${base}. Mientras, mantienes ${fmt(SERIES, p.rango[1], p.unidad)}.` }
-  };
+  if (falta.length) return espera(`Para ${destino.nombre} te falta base: llega a ${falta.map(f => `${f.pasoNombre} (${f.nombre.toLowerCase()})`).join(" y ")}.`);
+  if (libre) return r;
+  if (ritmo) {
+    const quedan = ritmo - hechas, desde = s.subio && sumarDias(s.subio, DIAS_ENTRE_PASOS);
+    if (quedan > 0) return espera(`Codos y hombros se adaptan más despacio que los músculos: ${quedan === 1 ? "1 sesión más" : `${quedan} sesiones más`} aquí antes de ${destino.nombre}.`);
+    if (desde && fecha < desde) return espera(`Codos y hombros se adaptan más despacio que los músculos: al menos una semana en cada paso antes de ${destino.nombre}.`);
+  }
+  return contar({ sesiones: 0, subio: fecha });
 }
 
 /** Último paso, al menos el mínimo del rango y con la figura de verdad, no con un ejercicio sustituto. */

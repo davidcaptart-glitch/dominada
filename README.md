@@ -11,6 +11,7 @@ seguridad** de vez en cuando).
 |---|---|
 | `index.html`, `css/`, `js/app.js` | La interfaz: configuración inicial, Hoy, Sesión, Árbol, figuras, Progreso con gráficas y Ajustes |
 | `js/logica.js` | El cerebro: variantes según el equipo, sesión de hoy, rotación y regulador. Sin pantalla, se prueba con Node |
+| `js/estado.js` | Pone al día los datos de versiones anteriores y comprueba las copias antes de restaurarlas |
 | `js/db.js` | Guardado en el móvil (IndexedDB) y copia de seguridad |
 | `data/catalogo.json` | Las 6 cadenas, cada paso con su rango para subir, su técnica y sus variantes por equipo |
 | `data/figuras.json` | Las 6 figuras: sus pasos, qué pide cada uno de las cadenas (`pide`), qué cadenas la construyen y el equipo opcional |
@@ -37,12 +38,16 @@ seguridad** de vez en cuando).
   - 21 días o más: se vuelve a medir el nivel con una prueba, en el mismo paso.
   - Semana mala: 2 o más sesiones en 7 días con el 60 % de los ejercicios en «Duro» o sin llegar. Lo próximo es suave.
 - **Cambio de días.** Sigue tocando la misma sesión; si la rotación nueva no la tiene, la más parecida.
-- **Temporizador.** Al marcar una serie (✓) empieza el descanso. Los ejercicios por segundos llevan
+- **Temporizador.** Al marcar una serie (✓) empieza el descanso, más largo cuanto más avanzado es el paso:
+  de 1 a 3 minutos en las cadenas y de 1,5 a 3 en las figuras. Los ejercicios por segundos llevan
   cronómetro (▶), que apunta el tiempo solo. Marcar es opcional: cuentan los números de cada serie.
 - **Figuras.** Eliges una como objetivo en **Árbol** y entra la primera en las sesiones que le van bien.
   Usa el mismo regulador que las cadenas. Si superas un paso pero te falta base para el siguiente, te
   quedas en él hasta que las cadenas lleguen. Cambiar de figura no borra lo avanzado. Se da por
   conseguida al llegar al mínimo del último paso, y solo con la figura real, no con un ejercicio sustituto.
+- **Figuras de brazos rectos.** Front lever, back lever y planche piden al menos 3 sesiones en cada paso
+  (`ritmo` en `figuras.json`) y una semana entre subidas, para dar tiempo a codos y hombros. Es una regla
+  prudente, no una cifra demostrada. Las primeras pruebas de nivel quedan libres.
 - **Equipo.** Cada paso tiene variantes; se usa la primera que puedes hacer con lo que tienes y siempre
   hay una sin equipo. Si cambias el equipo en Ajustes, todo se adapta.
 
@@ -61,6 +66,12 @@ los móviles descargan la versión nueva. Si añades un archivo, añádelo tambi
 
 Para publicarla, igual que Táper: repositorio `dominada` en GitHub y GitHub Pages desde `main`, carpeta raíz.
 Quedará en `https://davidcaptart-glitch.github.io/dominada/`.
+
+## Cambiar el catálogo
+
+Los datos guardan el `id` de cada paso, así que se pueden añadir pasos o cadenas sin mover a nadie de ejercicio.
+No cambies ni reutilices un `id` publicado, ni toques `PASOS_V1` en `js/estado.js`: sirve para abrir datos antiguos.
+Una copia se comprueba entera antes de restaurarla y se guarda de una vez; si algo falla, no cambia nada.
 
 ## Fases
 

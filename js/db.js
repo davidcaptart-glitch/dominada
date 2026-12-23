@@ -50,14 +50,22 @@ export async function copia() {
   return { app: "dominada", formato: 1, creada: new Date().toISOString(), estado: await leer("estado"), sesiones: await sesiones() };
 }
 
-export async function restaurar(datos) {
-  if (!datos || datos.app !== "dominada" || !datos.estado) throw new Error("Este archivo no es una copia de Dominada.");
-  await borrarTodo();
-  await guardar("estado", datos.estado);
-  for (const s of datos.sesiones || []) await guardarSesion(s);
-}
+/** Sustituye todo en una sola transacción: o se guarda entero o se queda lo que había.
+    Recibe lo que devuelve leerCopia (js/estado.js), ya comprobado. */
+export const restaurar = ({ estado, sesiones }) => enTodo((kv, ses) => {
+  kv.clear(); ses.clear();
+  kv.put(estado, "estado");
+  for (const s of sesiones) ses.put(s);
+});
 
-export async function borrarTodo() {
-  await tx("kv", "readwrite", s => s.clear());
-  await tx("sesiones", "readwrite", s => s.clear());
+export const borrarTodo = () => enTodo((kv, ses) => { kv.clear(); ses.clear(); });
+
+async function enTodo(fn) {
+  const db = await abrir();
+  return new Promise((ok, mal) => {
+    const t = db.transaction(["kv", "sesiones"], "readwrite");
+    t.oncomplete = () => ok();
+    t.onabort = () => mal(t.error || new Error("No se han podido guardar los datos. Los anteriores siguen igual."));
+    try { fn(t.objectStore("kv"), t.objectStore("sesiones")); } catch (e) { t.abort(); mal(e); }
+  });
 }
