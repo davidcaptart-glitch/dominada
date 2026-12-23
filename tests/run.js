@@ -9,6 +9,7 @@ import * as Suite from "../js/suite.js";
 import * as Pose from "../js/pose.js";
 import * as Guion from "../js/guion.js";
 import { frontalAmplia } from "../js/camara.js";
+import * as M from "../js/marcas.js";
 import * as Dibujo from "../js/dibujo.js";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -528,6 +529,58 @@ t("próximas 4 semanas, de lunes a lunes", prox.map(s => s.lunes).join() === "20
   const copia = camara => ({ app: "dominada", formato: 1, estado: E.sellarEstado(cat, L.estadoInicial(cat, { equipo: [], dias: [0] })), sesiones: [{ id: "a", fecha: "2026-12-14", ejercicios: [{ cadena: "empuje", paso: 0, pasoId: "flex_pared", series: [8], camara }] }] });
   t("copia: conserva lo que vio la cámara", E.leerCopia(cat, copia([uno.camara[0]])).sesiones[0].ejercicios[0].camara[0].buenas === 10);
   t("copia: rechaza datos raros de la cámara", (() => { try { E.leerCopia(cat, copia([{ buenas: "8" }])); return false; } catch { return true; } })());
+}
+
+/* --- Sesión corta --- */
+{
+  const lun = "2026-12-14", ses = (fecha, ejercicios, extra = {}) => ({ id: fecha, fecha, ejercicios, ...extra });
+  const hecho = (cadena, paso, series, extra = {}) => ({ cadena, paso, pasoId: L.paso(cat, cadena, paso).id, nombre: L.paso(cat, cadena, paso).nombre, series, modo: "normal", ...extra });
+  for (const n of [2, 3, 4, 5]) for (const figuraId of [null, ...cat.figuras.map(f => f.id)]) for (const alto of [0, 4, 99]) for (const calienta of [true, false]) {
+    let e = L.elegirFigura(cat, medidas(inicio([...Array(n).keys()], { niveles: Object.fromEntries(cat.cadenas.map(c => [c.id, alto])) })), figuraId);
+    e = medidas(e);
+    for (const tipo of new Set(L.rotacion(n))) {
+      const s = L.sesionDeTipo(cat, e, tipo), c = L.sesionCorta(cat, s, [], calienta);
+      t(`corta ${n} ${figuraId} ${alto} ${tipo}: cabe en 15 min`, c.minutos <= L.CORTA && c.ejercicios.length >= 1, String(c.minutos));
+      t(`corta ${n} ${figuraId} ${alto} ${tipo}: no pierde ni inventa ejercicios`, c.ejercicios.length + c.fuera.length === s.ejercicios.length && c.ejercicios.every(x => x.series <= 2 && s.ejercicios.some(y => y.cadena === x.cadena)));
+      if (figuraId && s.ejercicios[0].cadena === figuraId) t(`corta ${n} ${figuraId} ${tipo}: la figura entra`, c.ejercicios[0].cadena === figuraId);
+    }
+  }
+  const base = medidas(inicio([0, 2, 4], { niveles: { tiron_v: 6, empuje: 5, pierna: 5, core: 5 } })), s = L.sesionDeTipo(cat, base, "completa_a");
+  const primera = L.sesionCorta(cat, s, []), dichas = primera.ejercicios.map(e => e.cadena);
+  const segunda = L.sesionCorta(cat, s, [ses(lun, primera.ejercicios.map(e => ({ cadena: e.cadena, series: [5, 5] })))]);
+  t("corta: la siguiente empieza por lo que quedó fuera", primera.fuera.length > 0 && segunda.ejercicios.some(e => !dichas.includes(e.cadena)));
+  const cierra = (series, sensacion, corta = true) => { const e = L.ejercicio(cat, base, "empuje"); return L.cerrarSesion(cat, base, { fecha: lun, tipo: "completa_a", corta, ejercicios: [{ ...e, series, sensacion, previstas: 2 }] }); };
+  const obj = base.cadenas.empuje.objetivo;
+  t("corta: cumplida, progresa y avanza el turno", (r => r.estado.cadenas.empuje.objetivo === obj + 1 && r.estado.turno === base.turno + 1)(cierra([obj, obj], "plan")));
+  t("corta: anuncia las series de la próxima sesión normal", (c => /3 × /.test(c))(L.cerrarSesion(cat, base, { fecha: lun, tipo: "completa_a", corta: true, ejercicios: [{ ...primera.ejercicios[0], series: [99, 99], sensacion: "plan" }] }).cambios[0].texto));
+  t("corta: si no sale, no cuenta como fallo", (c => c.objetivo === obj && c.fallos === 0 && c.sinMejora === 0)(cierra([1, 1], "duro").estado.cadenas.empuje));
+  t("normal: si no sale, sí cuenta", cierra([1, 1], "duro", false).estado.cadenas.empuje.fallos === 1);
+  t("corta: lo que queda fuera no cambia", JSON.stringify(cierra([obj, obj], "plan").estado.cadenas.pierna) === JSON.stringify(base.cadenas.pierna));
+  const malas = corta => ["2026-12-14", "2026-12-16"].map(f => ses(f, ["empuje", "core", "pierna"].map(c => hecho(c, 0, [1], { sensacion: "duro", objetivo: 8 })), corta ? { corta } : {}));
+  t("corta: no cuenta para una semana mala", L.revisar(cat, base, malas(false), "2026-12-17").cambia && !L.revisar(cat, base, malas(true), "2026-12-17").cambia);
+
+  /* --- Récords --- */
+  const h = [ses("2026-12-07", [hecho("empuje", 3, [8, 7])]), ses("2026-12-14", [hecho("empuje", 3, [10, 6]), hecho("core", 0, [20])]), ses("2026-12-16", [hecho("empuje", 3, [12]), hecho("core", 0, [15])]), ses("2026-12-18", [hecho("empuje", 4, [5])])];
+  const rec = M.records(cat, h);
+  t("récords: tu mejor serie, con su fecha", (r => r.valor === 12 && r.fecha === "2026-12-16" && r.veces === 2)(rec.find(r => r.cadena === "empuje" && r.paso === 3)));
+  t("récords: primero el paso más avanzado", rec.find(r => r.cadena === "empuje").paso === 4);
+  t("récords: la primera vez no es récord", M.batidos(cat, h, h[0]).length === 0 && M.batidos(cat, h, h[3]).length === 0);
+  t("récords: dice cuánto tenías", (b => b.length === 1 && b[0].antes === 8 && b[0].valor === 10)(M.batidos(cat, h, h[1])));
+  t("récords: igualar o bajar no es récord", !M.batidos(cat, h, h[2]).some(b => b.cadena === "core"));
+  t("récords: el orden de las sesiones da igual", JSON.stringify(M.records(cat, [...h].reverse())) === JSON.stringify(rec));
+  t("récords: sin sesiones o saltadas, nada", M.records(cat, []).length === 0 && M.records(cat, [ses(lun, [hecho("empuje", 0, [])])]).length === 0);
+  t("récords: cuenta lo superado en una prueba", M.records(cat, [ses(lun, [hecho("empuje", 4, [3], { pruebas: [{ paso: 3, pasoId: "flexiones", nombre: "Flexiones", valor: 18 }] })])]).some(r => r.paso === 3 && r.valor === 18));
+
+  /* --- Resumen semanal --- */
+  const w = M.semana(cat, h, lun);
+  t("semana: sesiones y series", w.sesiones.length === 3 && w.series === 6 && w.antes === 2);
+  t("semana: un récord por ejercicio, desde como empezaste", w.records.length === 1 && w.records[0].antes === 8 && w.records[0].valor === 12);
+  t("semana: pasos nuevos", w.estrenos.length === 1 && w.estrenos[0].paso === 4 && M.semana(cat, h, "2026-12-07").estrenos.length === 0);
+  t("semanas: empiezan en la primera", (x => x.length === 3 && x[0].series === 2 && x[2].series === 0)(M.ultimasSemanas(h, "2026-12-21")) && M.ultimasSemanas([], lun).length === 1);
+  const uno = P.prepararSemana(cat, base, [], lun).estado, dos = P.prepararSemana(cat, uno, h, "2026-12-21").estado;
+  t("semana: guarda cómo quedó la anterior", dos.semanaPasada?.lunes === lun && dos.semanaPasada.previstas === 3 && dos.semanaPasada.hitos === uno.semana.hitos.length);
+  t("semana: rehacer los hitos no pierde el cierre", P.prepararSemana(cat, P.rehacer(uno), [], lun).cambia && P.prepararSemana(cat, P.rehacer(uno), h, "2026-12-21").estado.semanaPasada?.previstas === 3);
+  t("semana: el cierre se conserva al guardar", E.abrirEstado(cat, JSON.parse(JSON.stringify(E.sellarEstado(cat, dos)))).semanaPasada?.previstas === 3 && !E.abrirEstado(cat, { ...E.sellarEstado(cat, dos), semanaPasada: { lunes: "x" } }).semanaPasada);
 }
 
 /* --- Figuras animadas --- */

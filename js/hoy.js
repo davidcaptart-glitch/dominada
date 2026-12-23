@@ -2,6 +2,7 @@
 import * as L from "./logica.js";
 import * as Suite from "./suite.js";
 import { semanaHTML } from "./plan.js";
+import { semanaPasadaHTML } from "./semana.js";
 import { A, esc, hoy, cuando, enLista, fechaLarga, objetivoTxt } from "./comun.js";
 
 export function vHoy() {
@@ -30,6 +31,7 @@ export function vHoy() {
       <p class="sub">${plan.proxima ? `Próxima: <b>${esc(plan.nombre)}</b> ${esc(cuando(plan.proxima, f))}.` : "No tienes días marcados."}</p></header>
       <p class="nota">Descansar también es entrenar: es cuando el cuerpo se adapta.</p>
       ${avisoPlanHTML()}
+      ${semanaPasadaHTML()}
       ${semanaHTML()}
       ${sesionPrevia(plan.sesion)}
       <button class="btn" data-acc="empezar-guia">Entrenar hoy igualmente</button>`;
@@ -41,6 +43,8 @@ export function vHoy() {
     ${sesionPrevia(plan.sesion)}
     <button class="btn principal" data-acc="empezar-guia">▶ Empezar con entrenador</button>
     <button class="btn" data-acc="empezar">Ir a mi aire con la lista</button>
+    ${cortaHTML(plan.sesion)}
+    ${semanaPasadaHTML()}
     ${semanaHTML()}
     ${A.estado.figura ? "" : `<p class="nota centro"><a href="#arbol">Elige una figura</a> y la entrenarás dentro de tus sesiones.</p>`}`;
   return html;
@@ -64,6 +68,16 @@ function proximaTras(f) {
 }
 /** El calentamiento de una sesión, o null si se ha quitado en Ajustes. */
 export const calentar = s => (A.estado.config.calentar === false ? null : L.calentamiento(A.cat, s));
+/** La versión de 15 minutos de una sesión. */
+export const cortaDe = s => L.sesionCorta(A.cat, s, A.sesiones, A.estado.config.calentar !== false);
+function cortaHTML(s) {
+  const c = cortaDe(s);
+  return `<details class="tarjeta corta"><summary>¿Solo tienes ${L.CORTA} minutos?</summary>
+    <p class="nota">Lo más importante de hoy en unos ${c.minutos} min${c.calentamiento ? ", con el calentamiento" : ""}. Cuenta como la sesión de hoy; si no llegas a algo, no baja tu plan.</p>
+    <ul class="lista-m">${c.ejercicios.map(e => `<li><span>${esc(e.nombre)}</span><b>${esc(objetivoTxt(e))}</b></li>`).join("")}</ul>
+    ${c.fuera.length ? `<p class="nota">Hoy se queda fuera: ${esc(enLista(c.fuera.map(e => e.nombre)))}.</p>` : ""}
+    <button class="btn" data-acc="empezar-corta">▶ Empezar la corta</button></details>`;
+}
 function sesionPrevia(s) {
   const c = calentar(s);
   const pruebas = s.ejercicios.some(e => e.modo === "prueba");

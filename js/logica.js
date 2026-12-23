@@ -179,6 +179,33 @@ function ajustarTiempo(cat, estado, ejercicios) {
   return res;
 }
 
+/* ---------- Sesión corta ---------- */
+export const CORTA = 15;                                  // minutos en total
+const CORTA_CALENTAR = 130, CORTA_DESCANSO = 90, CORTA_DESCANSO_FIGURA = 120;   // segundos
+/** Segundos de una sesión sin contar el descanso tras la última serie. */
+const segundosDe = ejercicios => ejercicios.reduce((a, e) => a + e.series * (e.descanso + (e.lado ? 80 : 45)), 0) - (ejercicios.at(-1)?.descanso || 0);
+
+/**
+ * Versión de 15 minutos de una sesión: 2 series, descansos algo más cortos y solo los ejercicios que caben.
+ * Va primero la figura y después lo que llevas más tiempo sin entrenar, para que varias cortas seguidas no dejen siempre lo mismo fuera.
+ * Devuelve la sesión con `corta`, `fuera` (lo que hoy no entra) y `minutos` contando el calentamiento.
+ */
+export function sesionCorta(cat, sesion, sesiones, calienta = true) {
+  const ultima = id => sesiones.reduce((m, s) => (s.fecha > m && s.ejercicios.some(e => e.cadena === id && nums(e.series).length) ? s.fecha : m), "");
+  const cortos = sesion.ejercicios.map(e => ({ ...e, series: Math.min(e.series, SERIES_CORTAS), previstas: SERIES_CORTAS, normales: e.previstas,
+    descanso: Math.min(e.descanso, figura(cat, e.cadena) ? CORTA_DESCANSO_FIGURA : CORTA_DESCANSO) }));
+  const turno = cortos.map((e, i) => ({ e, i, f: figura(cat, e.cadena) ? 0 : 1, u: ultima(e.cadena) })).sort((a, b) => a.f - b.f || (a.u < b.u ? -1 : a.u > b.u ? 1 : a.i - b.i));
+  const tope = CORTA * 60 - (calienta ? CORTA_CALENTAR : 0);
+  let van = [];
+  for (const { e } of turno) {
+    const con = cortos.filter(x => van.includes(x) || x === e);   // en el orden de siempre
+    if (!van.length || segundosDe(con) <= tope) van = con;
+  }
+  const c = calienta ? calentamiento(cat, { ejercicios: van }, CORTA_CALENTAR) : null;
+  return { ...sesion, corta: true, nombre: `${sesion.nombre} · corta`, ejercicios: van, fuera: cortos.filter(e => !van.includes(e)), calentamiento: c,
+           minutos: Math.max(5, Math.ceil((segundosDe(van) + (c?.segundos || 0)) / 60)) };
+}
+
 export function sesionDeTipo(cat, estado, tipo, sinPierna = false) {
   // La figura va primero: pide técnica y hay que hacerla descansado
   const conFigura = estado.figura && figura(cat, estado.figura)?.tipos.includes(tipo) ? [estado.figura] : [];
@@ -193,7 +220,7 @@ export const CALENTAR_MIN = 180, CALENTAR_MAX = 300;   // segundos
  * Empieza por el general y va eligiendo el movimiento que prepara más zonas de las que aún faltan. Las de la figura
  * pesan el doble. No forma parte de la progresión: es opcional y no cambia el plan.
  */
-export function calentamiento(cat, sesion) {
+export function calentamiento(cat, sesion, max = CALENTAR_MAX) {
   const m = cat.movilidad;
   if (!m) return null;
   const peso = {};
@@ -201,7 +228,7 @@ export function calentamiento(cat, sesion) {
   const elegidos = [m.movimientos.find(x => x.id === m.general)], faltan = new Set(Object.keys(peso));
   let segundos = elegidos[0].dura;
   for (;;) {
-    const quedan = m.movimientos.filter(x => !elegidos.includes(x) && segundos + x.dura <= CALENTAR_MAX);
+    const quedan = m.movimientos.filter(x => !elegidos.includes(x) && segundos + x.dura <= max);
     const valor = x => x.zonas.reduce((a, z) => a + (!faltan.size || faltan.has(z) ? peso[z] || 0 : 0), 0);
     const mejor = quedan.reduce((a, x) => (valor(x) > (a ? valor(a) : 0) ? x : a), null);
     if (!mejor || (!faltan.size && segundos >= CALENTAR_MIN)) break;
@@ -259,6 +286,7 @@ export function regular(cat, cadenaId, estadoCadena, registro) {
   const [min, max] = p.rango;
   const inc = incremento(p.unidad);
   const v = nums(registro.series), N = registro.previstas || SERIES;
+  const T = registro.normales || N;   // series de la próxima: tras una corta vuelven a ser las de siempre
   if (!v.length) return { cadena: estadoCadena, cambio: null };   // ejercicio saltado: nada cambia
   const mejorHoy = Math.max(...v);
   const sig = c.pasos[s.paso + 1], ant = c.pasos[s.paso - 1];
@@ -278,7 +306,7 @@ export function regular(cat, cadenaId, estadoCadena, registro) {
                cambio: { tipo: "baja", texto: `Aún no (${unidadTxt(p.unidad, mejorHoy)}): la próxima vez pruebas ${ant.nombre}.` } };
     const obj = Math.min(max, Math.max(inc, Math.floor((mejorHoy * 0.75) / inc) * inc));
     return { cadena: { ...s, objetivo: obj, calibrar: false, mejor: mejorHoy, fallos: 0, sinMejora: 0, descarga: false },
-             cambio: { tipo: "medido", texto: `Nivel medido: ${unidadTxt(p.unidad, mejorHoy)} como máximo. Empiezas con ${fmt(N, obj, p.unidad)}.` } };
+             cambio: { tipo: "medido", texto: `Nivel medido: ${unidadTxt(p.unidad, mejorHoy)} como máximo. Empiezas con ${fmt(T, obj, p.unidad)}.` } };
   }
 
   const mejor = Math.max(s.mejor || 0, mejorHoy);
@@ -286,41 +314,44 @@ export function regular(cat, cadenaId, estadoCadena, registro) {
   // 2) Sesión de descarga: no se juzga, solo se vuelve al objetivo normal
   if (registro.modo === "descarga" || s.descarga)
     return { cadena: { ...s, descarga: false, sinMejora: 0, fallos: 0, mejor },
-             cambio: { tipo: "descarga", texto: `Descarga hecha. Vuelves a ${fmt(N, s.objetivo, p.unidad)}.` } };
+             cambio: { tipo: "descarga", texto: `Descarga hecha. Vuelves a ${fmt(T, s.objetivo, p.unidad)}.` } };
 
   const obj = s.objetivo;
   const cumplido = v.length >= N && v.every(x => x >= obj);
+  // En una corta se descansa menos: si no sale, no cuenta como fallo
+  if (registro.corta && !(cumplido && registro.sensacion !== "duro"))
+    return { cadena: { ...s, mejor }, cambio: { tipo: "repite", texto: `Sesión corta: sigues en ${fmt(T, obj, p.unidad)}.` } };
   const total = v.reduce((a, b) => a + b, 0);
   const sens = registro.sensacion || "plan";
   let r;
 
   if (cumplido && sens !== "duro") {
     const facilDeVerdad = sens === "facil" && Math.min(...v) >= max;
-    if ((obj >= max || facilDeVerdad) && sig) r = subirPaso(`Paso superado. Ahora: ${sig.nombre}, ${fmt(N, sig.rango[0], sig.unidad)}.`);
+    if ((obj >= max || facilDeVerdad) && sig) r = subirPaso(`Paso superado. Ahora: ${sig.nombre}, ${fmt(T, sig.rango[0], sig.unidad)}.`);
     else {
       const nuevo = Math.min(max, obj + (sens === "facil" && !registro.deficit ? 2 * inc : inc));
-      if (nuevo === obj) r = { cadena: { ...s, fallos: 0, sinMejora: 0, mejor }, cambio: { tipo: "tope", texto: `Tope de la cadena: mantienes ${fmt(N, obj, p.unidad)}.` } };
+      if (nuevo === obj) r = { cadena: { ...s, fallos: 0, sinMejora: 0, mejor }, cambio: { tipo: "tope", texto: `Tope de la cadena: mantienes ${fmt(T, obj, p.unidad)}.` } };
       else r = { cadena: { ...s, objetivo: nuevo, fallos: 0, sinMejora: 0, mejor },
-                 cambio: { tipo: sens === "facil" ? "sube" : "progresa", texto: `${sens === "facil" ? "Fácil" : "Cumplido"}: la próxima, ${fmt(N, nuevo, p.unidad)}.` } };
+                 cambio: { tipo: sens === "facil" ? "sube" : "progresa", texto: `${sens === "facil" ? "Fácil" : "Cumplido"}: la próxima, ${fmt(T, nuevo, p.unidad)}.` } };
     }
   } else if (cumplido) {
     r = { cadena: { ...s, fallos: 0, sinMejora: s.sinMejora + 1, mejor },
-          cambio: { tipo: "repite", texto: `Cumplido pero duro: repites ${fmt(N, obj, p.unidad)} para consolidarlo.` } };
+          cambio: { tipo: "repite", texto: `Cumplido pero duro: repites ${fmt(T, obj, p.unidad)} para consolidarlo.` } };
   } else if (sens !== "duro" && total >= 0.85 * obj * N) {
     r = { cadena: { ...s, sinMejora: s.sinMejora + 1, mejor },
-          cambio: { tipo: "repite", texto: `Casi: repites ${fmt(N, obj, p.unidad)}.` } };
+          cambio: { tipo: "repite", texto: `Casi: repites ${fmt(T, obj, p.unidad)}.` } };
   } else if (s.fallos + 1 < 2) {
     r = { cadena: { ...s, fallos: s.fallos + 1, sinMejora: s.sinMejora + 1, mejor },
-          cambio: { tipo: "repite", texto: `Repites ${fmt(N, obj, p.unidad)}. Si vuelve a costar, bajamos un poco.` } };
+          cambio: { tipo: "repite", texto: `Repites ${fmt(T, obj, p.unidad)}. Si vuelve a costar, bajamos un poco.` } };
   } else if (obj <= min && ant) {
     const o = Math.max(ant.rango[0], ant.rango[1] - 2 * incremento(ant.unidad));
     r = { cadena: { ...s, paso: s.paso - 1, objetivo: o, fallos: 0, sinMejora: 0, mejor: 0 },
-          cambio: { tipo: "baja", texto: `Vuelves un paso atrás un tiempo: ${ant.nombre}, ${fmt(N, o, ant.unidad)}.` } };
+          cambio: { tipo: "baja", texto: `Vuelves un paso atrás un tiempo: ${ant.nombre}, ${fmt(T, o, ant.unidad)}.` } };
   } else {
     const media = Math.floor(total / N / inc) * inc;
     const o = Math.max(inc, Math.min(obj - inc, media));
     r = { cadena: { ...s, objetivo: o, fallos: 0, sinMejora: 0, mejor },
-          cambio: { tipo: "baja", texto: `Bajamos a ${fmt(N, o, p.unidad)} para coger ritmo.` } };
+          cambio: { tipo: "baja", texto: `Bajamos a ${fmt(T, o, p.unidad)} para coger ritmo.` } };
   }
 
   const aguante = SESIONES_ESTANCADO - (registro.deficit ? 1 : 0);
@@ -343,7 +374,7 @@ export function cerrarSesion(cat, estado, sesion) {
   const logros = { ...estado.logros };
   const esFigura = e => !!figura(cat, e.cadena);
   for (const e of [...sesion.ejercicios.filter(x => !esFigura(x)), ...sesion.ejercicios.filter(esFigura)]) {
-    let r = regular(cat, e.cadena, cadenas[e.cadena], sesion.deficit ? { ...e, deficit: true } : e);
+    let r = regular(cat, e.cadena, cadenas[e.cadena], { ...e, ...(sesion.deficit && { deficit: true }), ...(sesion.corta && { corta: true }) });
     if (r.cambio && esFigura(e)) r = regularFigura(cat, cadenas, e, r, sesion.fecha);
     cadenas[e.cadena] = r.cadena;
     if (r.cambio) cambios.push({ cadena: e.cadena, nombre: e.nombre, ...r.cambio });
@@ -377,7 +408,7 @@ function regularFigura(cat, cadenas, e, r, fecha) {
   const p = paso(cat, e.cadena, antes), destino = paso(cat, e.cadena, r.cadena.paso);
   const espera = motivo => ({
     cadena: { ...r.cadena, paso: antes, objetivo: p.rango[1], calibrar: false, mejor: Math.max(...nums(e.series)), sesiones: hechas },
-    cambio: { tipo: "espera", texto: `Paso superado. ${motivo} Mientras, mantienes ${fmt(e.previstas || SERIES, p.rango[1], p.unidad)}.` }
+    cambio: { tipo: "espera", texto: `Paso superado. ${motivo} Mientras, mantienes ${fmt(e.normales || e.previstas || SERIES, p.rango[1], p.unidad)}.` }
   });
   const falta = pideFalta(cat, cadenas, destino);
   if (falta.length) return espera(`Para ${destino.nombre} te falta base: llega a ${falta.map(f => `${f.pasoNombre} (${f.nombre.toLowerCase()})`).join(" y ")}.`);
@@ -427,7 +458,7 @@ export function revisar(cat, estado, sesiones, fecha) {
 
   // Semana mala: en los últimos 7 días, 2 o más sesiones y la mayoría de los ejercicios en duro o sin llegar
   const desde = sumarDias(fecha, -6);
-  const semana = sesiones.filter(s => s.fecha >= desde && s.fecha <= fecha && !(estado.ajustado && s.fecha <= estado.ajustado.fecha));
+  const semana = sesiones.filter(s => !s.corta && s.fecha >= desde && s.fecha <= fecha && !(estado.ajustado && s.fecha <= estado.ajustado.fecha));
   const hechos = semana.flatMap(s => s.ejercicios).filter(e => e.modo === "normal" && nums(e.series).length);
   if (semana.length >= 2 && hechos.length >= 4 && hechos.filter(costo).length >= 0.6 * hechos.length)
     return aplicar("semana_mala", "Esta semana ha costado casi todo. Lo próximo es suave: 2 series al 70 % en cada cadena. Después sigues donde estabas.", { descarga: true });

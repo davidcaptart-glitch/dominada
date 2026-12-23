@@ -6,14 +6,17 @@ import { A, $app, esc, uLargo, hoy, fechaLarga, objetivoTxt, guardarEstado, guar
 import { movimientoHTML } from "./musculos.js";
 import { tecnicaTxt } from "./pose.js";
 import { apuntar } from "./guion.js";
-import { calentar, cambiosHTML, vHoy } from "./hoy.js";
+import { recordsSesionHTML } from "./semana.js";
+import { calentar, cortaDe, cambiosHTML, vHoy } from "./hoy.js";
 
-export function nuevoBorrador() {
+/** Con `corta`, la versión de 15 minutos de lo que toca hoy. */
+export function nuevoBorrador(corta = false) {
   const f = hoy();
   const plan = L.planDeHoy(A.cat, A.estado, f);
+  const sesion = corta ? cortaDe(plan.sesion) : plan.sesion;
   A.borrador = {
-    fecha: f, tipo: plan.tipo, nombre: plan.nombre, empezada: Date.now(), calentamiento: calentar(plan.sesion),
-    ejercicios: plan.sesion.ejercicios.map(e => ({
+    fecha: f, tipo: plan.tipo, nombre: sesion.nombre, empezada: Date.now(), calentamiento: corta ? sesion.calentamiento : calentar(sesion), ...(corta && { corta: true }),
+    ejercicios: sesion.ejercicios.map(e => ({
       ...e, valores: Array(e.series).fill(e.modo === "prueba" ? "" : e.objetivo), sensacion: e.modo === "prueba" ? null : "plan",
       saltado: false, pruebas: []
     }))
@@ -218,19 +221,19 @@ export async function terminar() {
     .reduce((n, e) => n + e.valores.filter((v, s) => Number(v) > 0 && !e.hechas?.[s]).length, 0);
   if (sinMarcar && !confirm(`${sinMarcar === 1 ? "Hay 1 serie sin marcar y contará" : `Hay ${sinMarcar} series sin marcar y contarán`} como hecha${sinMarcar === 1 ? "" : "s"}. Si no, cancela y ponla${sinMarcar === 1 ? "" : "s"} a 0. ¿Terminar?`)) return;
   const ejercicios = b.ejercicios.map(e => {
-    let paso = e.paso, valores = e.saltado ? [] : e.valores.map(Number).filter(v => Number.isFinite(v) && v > 0);
+    let paso = e.paso, nombre = e.nombre, valores = e.saltado ? [] : e.valores.map(Number).filter(v => Number.isFinite(v) && v > 0);
     // Si probó el paso siguiente y no le salió casi nada, se queda con el resultado del paso que sí superó
     if (e.modo === "prueba" && e.pruebas.length && valores.length) {
       const p = L.paso(A.cat, e.cadena, paso);
-      if (valores[0] < Math.ceil(p.rango[0] / 2)) { const ant = e.pruebas[e.pruebas.length - 1]; paso = ant.paso; valores = [ant.valor]; }
+      if (valores[0] < Math.ceil(p.rango[0] / 2)) { const ant = e.pruebas[e.pruebas.length - 1]; paso = ant.paso; valores = [ant.valor]; nombre = ant.nombre ?? L.variante(L.paso(A.cat, e.cadena, paso), A.estado.config.equipo).nombre; }
     }
-    return { cadena: e.cadena, paso, pasoId: L.paso(A.cat, e.cadena, paso).id, nombre: e.nombre, unidad: e.unidad,
-             modo: e.modo, objetivo: e.objetivo, series: valores, previstas: e.previstas, sensacion: e.sensacion || "plan", pruebas: e.pruebas,
+    return { cadena: e.cadena, paso, pasoId: L.paso(A.cat, e.cadena, paso).id, nombre, unidad: L.paso(A.cat, e.cadena, paso).unidad,
+             modo: e.modo, objetivo: e.objetivo, series: valores, previstas: e.previstas, ...(e.normales && { normales: e.normales }), sensacion: e.sensacion || "plan", pruebas: e.pruebas,
              ...(!e.saltado && e.camara && { camara: e.camara.filter(Boolean) }) };
   });
   if (ejercicios.every(e => !e.series.length) && !confirm("No has apuntado nada. ¿Terminar igualmente?")) return;
   const sesion = { id: `${b.fecha}-${Date.now()}`, fecha: b.fecha, tipo: b.tipo, nombre: b.nombre,
-                   minutos: Math.round((Date.now() - b.empezada) / 60000), ejercicios };
+                   minutos: Math.round((Date.now() - b.empezada) / 60000), ejercicios, ...(b.corta && { corta: true }) };
   if (A.plato[b.fecha]?.deficit) sesion.deficit = true;   // con déficit se progresa con más calma
   const r = L.cerrarSesion(A.cat, A.estado, sesion);
   sesion.cambios = r.cambios;
@@ -248,8 +251,10 @@ export function vResumen() {
   const series = s.ejercicios.reduce((a, e) => a + e.series.length, 0);
   return `<header class="cab"><p class="fecha">${esc(fechaLarga(s.fecha))}</p><h1>Sesión hecha</h1>
     <p class="sub">${esc(s.nombre)} · ${series} ${series === 1 ? "serie" : "series"}${s.minutos ? ` · ${s.minutos} min` : ""}</p></header>
+    ${recordsSesionHTML(s)}
     <h2>Así queda tu plan</h2>
     ${cambiosHTML(s.cambios)}
+    ${s.corta ? `<p class="nota">Lo que hoy no ha entrado sigue igual y te espera en su próxima sesión.</p>` : ""}
     ${s.ejercicios.some(e => tecnicaTxt(e.camara)) ? `<h2>Lo que ha visto la cámara</h2><ul class="hechos tarjeta">${s.ejercicios.filter(e => tecnicaTxt(e.camara)).map(e => `<li><b>${esc(e.nombre)}</b><small>${esc(tecnicaTxt(e.camara))}</small></li>`).join("")}</ul>` : ""}
     <button class="btn principal" data-acc="a-hoy">Hecho</button>`;
 }

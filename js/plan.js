@@ -16,7 +16,7 @@ export function semanaHTML(entera) {
   const puntos = `<div class="puntos sesiones" aria-hidden="true">${Array.from({ length: Math.max(s.previstas, s.hechas) }, (_, i) => `<i class="${i < s.hechas ? "on" : ""}"></i>`).join("")}</div>`;
   const resumen = s.previstas ? `${s.hechas} de ${s.previstas} ${s.previstas === 1 ? "sesión" : "sesiones"}${s.hitos.length ? ` · ${hechos} de ${s.hitos.length} hitos` : ""}` : "Esta semana ya no te quedan días de entreno. Empiezas el lunes.";
   return `<section class="tarjeta semana"><div class="cab-cad"><h3>Semana ${s.numero}</h3>${entera ? "" : `<a class="enlace" href="#plan">Ver plan</a>`}</div>
-    ${s.previstas ? puntos : ""}<p class="nota">${resumen}</p>
+    ${s.previstas ? puntos : ""}<p class="nota">${resumen}${s.hechas ? ` · <a href="#semana">Ver resumen</a>` : ""}</p>
     ${!s.hitos.length ? "" : entera ? lista : `<details><summary>Hitos de la semana</summary>${lista}</details>`}</section>`;
 }
 

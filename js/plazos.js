@@ -139,6 +139,9 @@ const enSemana = (sesiones, lunes) => sesiones.filter(s => s.fecha >= lunes && s
 const pendientes = (estado, sesiones, fecha) =>
   diasEntre(estado, sesiones.some(s => s.fecha === fecha) ? L.sumarDias(fecha, 1) : fecha, L.sumarDias(lunesDe(fecha), 6));
 
+/** Para rehacer los hitos sin perder el cierre de la semana: `prepararSemana` ve que la clave no cuadra. */
+export const rehacer = estado => (estado.semana ? { ...estado, semana: { ...estado.semana, clave: "" } } : estado);
+
 /**
  * Fija los hitos de la semana la primera vez que se abre la app en ella, o si cambian los días, el tiempo, el equipo o la figura.
  * Lo que no se cumple no se arrastra: la semana siguiente sale de tu nivel de ese momento.
@@ -150,7 +153,13 @@ export function prepararSemana(cat, estado, sesiones, fecha) {
   const quedan = pendientes(estado, sesiones, fecha);
   const semana = { lunes, desde: fecha, clave, previstas: enSemana(sesiones, lunes).length + quedan.length,
                    hitos: hitosDe(simular(cat, estado, quedan).sesiones) };
-  return { estado: { ...estado, semana, planDesde: estado.planDesde || lunes }, cambia: true };
+  // Al empezar otra semana se guarda cómo quedó la anterior, para el resumen
+  let semanaPasada = estado.semanaPasada;
+  if (estado.semana && estado.semana.lunes < lunes && estado.planDesde) {
+    const v = verSemana(cat, estado, sesiones);
+    semanaPasada = { lunes: estado.semana.lunes, previstas: v.previstas, hitos: v.hitos.length, cumplidos: v.hitos.filter(h => h.cumplido).length };
+  }
+  return { estado: { ...estado, semana, planDesde: estado.planDesde || lunes, ...(semanaPasada && { semanaPasada }) }, cambia: true };
 }
 
 /**
@@ -175,7 +184,7 @@ export function verSemana(cat, estado, sesiones) {
       const c = L.cadena(cat, h.cadena), i = c.pasos.findIndex(p => p.id === h.pasoId);
       const suyos = ejercicios.filter(e => e.cadena === h.cadena && conSeries(e));
       const cumplido = h.tipo === "objetivo"
-        ? suyos.some(e => e.paso > i || (e.paso === i && e.series.filter(x => Number(x) >= h.objetivo).length >= h.series))
+        ? suyos.some(e => e.paso > i || (e.paso === i && e.series.filter(x => Number(x) >= h.objetivo).length >= Math.min(h.series, e.previstas || h.series)))
         : suyos.length > 0;
       return { ...h, cadenaNombre: c.nombre, nombre: L.variante(c.pasos[i], estado.config.equipo).nombre, unidad: c.pasos[i].unidad, cumplido };
     })

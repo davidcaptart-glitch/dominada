@@ -13,6 +13,7 @@ import { vEntrenador, arrancar, parar, pulsar } from "./entrenador.js";
 import { vProgreso, vCadena, activarGrafica } from "./progreso.js";
 import { vArbol, vFigura } from "./arbol.js";
 import { abrirFicha, leerMusculo } from "./musculos.js";
+import { vSemana } from "./semana.js";
 import { vPlan } from "./plan.js";
 import { vAjustes, exportar, paraPlato, estadoPersistencia } from "./ajustes.js";
 
@@ -44,8 +45,8 @@ function pintar() {
   if (ruta === "hoy" || ruta === "plan") revisarPlan();
   if (A.estado && ruta !== "sesion" && ruta !== "entrenador") prepararSemana();
   $nav.hidden = ["alta", "sesion", "entrenador"].includes(ruta);
-  $nav.querySelectorAll("a").forEach(a => a.classList.toggle("activo", a.getAttribute("href") === "#" + ({ figura: "arbol", cadena: "progreso" }[ruta] || ruta)));
-  const vistas = { alta: vAlta, hoy: vHoy, sesion: vSesion, entrenador: vEntrenador, resumen: vResumen, plan: vPlan, arbol: vArbol, figura: vFigura, progreso: vProgreso, cadena: vCadena, ajustes: vAjustes };
+  $nav.querySelectorAll("a").forEach(a => a.classList.toggle("activo", a.getAttribute("href") === "#" + ({ figura: "arbol", cadena: "progreso", semana: "progreso" }[ruta] || ruta)));
+  const vistas = { alta: vAlta, hoy: vHoy, sesion: vSesion, entrenador: vEntrenador, resumen: vResumen, plan: vPlan, arbol: vArbol, figura: vFigura, progreso: vProgreso, cadena: vCadena, semana: vSemana, ajustes: vAjustes };
   $app.innerHTML = (vistas[ruta] || vHoy)(param);
   window.scrollTo(0, 0);
   Suite.publicar(A.cat, A.estado, A.sesiones, VERSION_APP, hoy());
@@ -59,7 +60,7 @@ function pintar() {
 function revisarPlan() {
   if (!A.borrador && !A.sesiones.some(s => s.fecha === hoy())) {
     const r = L.revisar(A.cat, A.estado, A.sesiones, hoy());
-    if (r.cambia) { A.estado = { ...r.estado, semana: null }; guardarEstado(); }
+    if (r.cambia) { A.estado = P.rehacer(r.estado); guardarEstado(); }
   }
 }
 /** Los hitos de esta semana, si aún no están o si ha cambiado el plan. */
@@ -105,6 +106,7 @@ document.addEventListener("click", async ev => {
       await guardarEstado(); return pintar();
     case "empezar": nuevoBorrador(); return ir("sesion");
     case "empezar-guia": nuevoBorrador(); return ir("entrenador");
+    case "empezar-corta": nuevoBorrador(true); return ir("entrenador");
     case "entrenador": A.borrador.descanso = null; await guardarBorrador(); return ir("entrenador");
     case "guia": return pulsar(el.dataset.q);
     case "salir-guia": return ir("hoy");
@@ -124,7 +126,7 @@ document.addEventListener("click", async ev => {
     case "sens": e.sensacion = el.dataset.k; await guardarBorrador(); return pintarSesionParcial();
     case "saltar": e.saltado = !e.saltado; await guardarBorrador(); return pintarSesionParcial();
     case "probar-sig": {
-      e.pruebas.push({ paso: e.paso, pasoId: e.pasoId, valor: Number(e.valores[0]) });
+      e.pruebas.push({ paso: e.paso, pasoId: e.pasoId, nombre: e.nombre, valor: Number(e.valores[0]) });
       const p = L.paso(A.cat, e.cadena, e.paso + 1), sig = L.siguienteNombre(A.cat, A.estado, e.cadena, e.paso + 1);
       const v = L.variante(p, A.estado.config.equipo);
       Object.assign(e, { paso: e.paso + 1, pasoId: p.id, pasoNombre: p.nombre, nombre: v.nombre, nota: v.nota, tecnica: p.tecnica,
@@ -159,7 +161,7 @@ document.addEventListener("click", async ev => {
     case "crono-parar": return pararCrono();
     case "crono-cancelar": A.crono = null; return pintarSesionParcial();
     case "deshacer-ajuste":
-      A.estado = { ...L.deshacerAjuste(A.estado), semana: null }; await guardarEstado(); aviso("Hecho: plan normal."); return pintar();
+      A.estado = P.rehacer(L.deshacerAjuste(A.estado)); await guardarEstado(); aviso("Hecho: plan normal."); return pintar();
     case "musculo": return leerMusculo(el.dataset.m);
     case "nodo": case "ficha": return abrirFicha(el.dataset.cadena, +el.dataset.paso);
     case "cerrar-ficha": return document.getElementById("ficha").close();
@@ -201,7 +203,7 @@ document.addEventListener("change", async ev => {
   if (el.dataset.nivel) A.alta.niveles[el.dataset.nivel] = +el.value;
   if (el.dataset.recolocar) {
     A.estado.cadenas[el.dataset.recolocar] = L.colocar(A.cat, el.dataset.recolocar, +el.value);
-    A.estado.semana = null;  // los hitos salen del nivel nuevo
+    A.estado = P.rehacer(A.estado);  // los hitos salen del nivel nuevo
     A.estado.aviso = null;   // ya no se puede deshacer el ajuste sin perder este cambio
     await guardarEstado(); aviso("Hecho. La próxima vez que toque empezarás con una prueba.");
     if (location.hash.startsWith("#figura")) pintar();

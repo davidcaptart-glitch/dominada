@@ -3,7 +3,7 @@ import * as L from "./logica.js";
 import * as DB from "./db.js";
 import * as E from "./estado.js";
 
-export const VERSION_APP = 7;   // súbela junto a VERSION en sw.js en cada cambio
+export const VERSION_APP = 8;   // súbela junto a VERSION en sw.js en cada cambio
 export const $app = document.getElementById("app");
 export const A = { cat: null, estado: null, sesiones: [], borrador: null, alta: null, resumen: null, crono: null, plato: {} };   // plato: lo que dice Plato de cada día
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

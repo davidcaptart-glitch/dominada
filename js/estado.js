@@ -54,11 +54,12 @@ export function abrirEstado(cat, guardado) {
   const cadenas = abrirCadenas(cat, guardado.cadenas);
   for (const c of cat.cadenas) cadenas[c.id] ??= L.colocar(cat, c.id, 0);
   const aviso = guardado.aviso ? { ...guardado.aviso, antes: abrirCadenas(cat, guardado.aviso.antes) } : guardado.aviso;
-  const { semana, planDesde, ...resto } = guardado;
+  const { semana, semanaPasada, planDesde, ...resto } = guardado;
   return { ...resto, version: VERSION_ESTADO, cadenas, aviso,
-           ...(esFecha(planDesde) && { planDesde }), ...(semanaValida(cat, semana) && { semana }) };
+           ...(esFecha(planDesde) && { planDesde }), ...(semanaValida(cat, semana) && { semana }), ...(pasadaValida(semanaPasada) && { semanaPasada }) };
 }
 
+const pasadaValida = s => esObjeto(s) && esFecha(s.lunes) && [s.previstas, s.hitos, s.cumplidos].every(n => esEntero(n));
 /** Los hitos de la semana. Si algo no cuadra se descartan, porque la app los vuelve a calcular. */
 const semanaValida = (cat, s) => esObjeto(s) && esFecha(s.lunes) && esFecha(s.desde) && typeof s.clave === "string" && esEntero(s.previstas) &&
   Array.isArray(s.hitos) && s.hitos.every(h => esObjeto(h) && L.cadena(cat, h.cadena)?.pasos.some(p => p.id === h.pasoId) &&
@@ -96,7 +97,7 @@ const camaraValida = c => esObjeto(c) && esEntero(c.buenas) && esEntero(c.cortas
 
 function sesionValida(cat, s) {
   return esObjeto(s) && typeof s.id === "string" && !!s.id && esFecha(s.fecha) && Array.isArray(s.ejercicios) &&
-    (s.minutos === undefined || esNumero(s.minutos)) &&
+    (s.minutos === undefined || esNumero(s.minutos)) && (s.corta === undefined || typeof s.corta === "boolean") &&
     (s.cambios === undefined || (Array.isArray(s.cambios) && s.cambios.every(c => esObjeto(c) && /^\w+$/.test(c.tipo)))) &&
     s.ejercicios.every(e => esObjeto(e) && !!L.cadena(cat, e.cadena) && posicion(cat, e.cadena, e) >= 0 &&
       Array.isArray(e.series) && e.series.every(esNumero) && (e.camara === undefined || (Array.isArray(e.camara) && e.camara.every(camaraValida))) && (e.previstas === undefined || esEntero(e.previstas, 1, 9)));
