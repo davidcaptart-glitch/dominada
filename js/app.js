@@ -15,6 +15,7 @@ import { vArbol, vFigura } from "./arbol.js";
 import { abrirFicha, leerMusculo } from "./musculos.js";
 import * as Peso from "./peso.js";
 import { vSemana } from "./semana.js";
+import { vSalud, vPrivacidad } from "./legal.js";
 import { vPlan } from "./plan.js";
 import { vAjustes, exportar, paraPlato, estadoPersistencia } from "./ajustes.js";
 
@@ -39,15 +40,16 @@ async function iniciar() {
   }
 }
 function pintar() {
-  const [ruta, param] = A.estado ? (location.hash.slice(1) || "hoy").split("/") : ["alta"];
+  const pedida = (location.hash.slice(1) || "hoy").split("/");
+  const [ruta, param] = A.estado || ["salud", "privacidad"].includes(pedida[0]) ? pedida : ["alta"];   // sin configurar, solo esas dos
   document.querySelector("dialog[open]")?.close();
   parar();
   if (ruta !== "sesion") A.crono = null;
   if (ruta === "hoy" || ruta === "plan") revisarPlan();
   if (A.estado && ruta !== "sesion" && ruta !== "entrenador") prepararSemana();
-  $nav.hidden = ["alta", "sesion", "entrenador"].includes(ruta);
-  $nav.querySelectorAll("a").forEach(a => a.classList.toggle("activo", a.getAttribute("href") === "#" + ({ figura: "arbol", cadena: "progreso", semana: "progreso" }[ruta] || ruta)));
-  const vistas = { alta: vAlta, hoy: vHoy, sesion: vSesion, entrenador: vEntrenador, resumen: vResumen, plan: vPlan, arbol: vArbol, figura: vFigura, progreso: vProgreso, cadena: vCadena, semana: vSemana, ajustes: vAjustes };
+  $nav.hidden = !A.estado || ["alta", "sesion", "entrenador"].includes(ruta);
+  $nav.querySelectorAll("a").forEach(a => a.classList.toggle("activo", a.getAttribute("href") === "#" + ({ figura: "arbol", cadena: "progreso", semana: "progreso", salud: "ajustes", privacidad: "ajustes" }[ruta] || ruta)));
+  const vistas = { alta: vAlta, hoy: vHoy, sesion: vSesion, entrenador: vEntrenador, resumen: vResumen, plan: vPlan, arbol: vArbol, figura: vFigura, progreso: vProgreso, cadena: vCadena, semana: vSemana, ajustes: vAjustes, salud: vSalud, privacidad: vPrivacidad };
   $app.innerHTML = (vistas[ruta] || vHoy)(param);
   window.scrollTo(0, 0);
   Suite.publicar(A.cat, A.estado, A.sesiones, VERSION_APP, hoy());

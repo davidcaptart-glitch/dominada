@@ -606,6 +606,14 @@ t("próximas 4 semanas, de lunes a lunes", prox.map(s => s.lunes).join() === "20
   t("peso: no se envía a Plato", !JSON.stringify(Suite.carga(cat, { ...L.estadoInicial(cat, { equipo: [], dias: [0] }), pesos: ps }, [], "2026-12-14")).match(/kg|peso/));
 }
 
+/* --- Lo que promete la página de privacidad --- */
+{
+  const lee = f => readFileSync(join(raiz, f), "utf8"), js = readdirSync(join(raiz, "js")).map(f => [f, lee("js/" + f)]);
+  t("privacidad: la app solo se conecta a su sitio", /connect-src 'self'"/.test(lee("index.html")));
+  t("privacidad: nada graba, envía ni llama fuera", js.every(([, s]) => !/https?:\/\/(?!www\.w3\.org)|sendBeacon|XMLHttpRequest|WebSocket|MediaRecorder|toDataURL|toBlob/.test(s)), js.filter(([, s]) => /https?:/.test(s)).map(x => x[0]).join());
+  t("privacidad: la cámara va sin micrófono", js.every(([, s]) => (s.match(/getUserMedia\(\{[^}]*/g) || []).every(x => x.includes("audio: false"))));
+}
+
 /* --- Figuras animadas --- */
 for (const c of [...cat.cadenas, ...cat.figuras]) for (const p of c.pasos) for (const v of p.variantes) {
   const nombre = v.nombre || p.nombre, d = Dibujo.dibujoDe({ pasoId: p.id, nombre });

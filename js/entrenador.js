@@ -20,7 +20,8 @@ function hablar(texto, corta = false) {
   if (corta) speechSynthesis.cancel();
   const f = new SpeechSynthesisUtterance(texto), voces = speechSynthesis.getVoices();
   f.lang = "es-ES"; f.rate = 1.05;
-  f.voice = voces.find(v => v.lang.replace("_", "-") === "es-ES") || voces.find(v => v.lang.startsWith("es")) || null;
+  const es = voces.filter(v => v.lang.startsWith("es")), deAqui = v => v.lang.replace("_", "-") === "es-ES", local = es.filter(v => v.localService);
+  f.voice = local.find(deAqui) || local[0] || es.find(deAqui) || es[0] || null;   // primero las del móvil: no envían nada por internet
   speechSynthesis.speak(f);
 }
 const meta = e => (e.modo === "prueba" ? (e.unidad === "seg" ? "Prueba: aguanta todo lo que puedas" : "Prueba: haz todas las que puedas") : `${e.objetivo} ${e.unidad === "seg" ? "segundos" : "repeticiones"}`);

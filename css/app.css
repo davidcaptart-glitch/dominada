@@ -375,3 +375,8 @@ main a.btn.principal { color: #fff; }
 .peso .quita { background: none; border: 0; color: var(--gris); font: inherit; padding: 8px 4px 8px 12px; cursor: pointer; }
 .aviso-peso { background: #DCE6FA; border-radius: 10px; padding: 10px 12px; }
 .peso .lista-m li { align-items: center; }
+
+/* Salud y privacidad */
+.legal h3 { margin: 18px 0 4px; } .legal > :first-child { margin-top: 0; } .legal p { margin: 0 0 8px; }
+.puntos-l { margin: 0; padding-left: 20px; } .puntos-l li { padding: 4px 0; }
+.enlaces a { display: block; padding: 6px 0; }

@@ -15,6 +15,7 @@ seguridad** de vez en cuando).
 | `js/logica.js` | El cerebro: variantes según el equipo, sesión de hoy, rotación y regulador. Sin pantalla, se prueba con Node |
 | `js/plazos.js` | El plan a medio plazo: músculos por semana, plazos, etapas de una figura e hitos semanales. También se prueba con Node |
 | `js/marcas.js`, `js/semana.js` | Récords y resumen semanal: el cálculo (sin pantalla) y lo que se ve |
+| `js/legal.js` | Aviso de salud y privacidad. Si cambia qué datos se guardan o salen del móvil, actualízalo |
 | `js/peso.js` | Peso corporal: apuntarlo y leerlo junto al progreso. Sin DOM |
 | `js/entrenador.js` | El entrenador: lleva la sesión con voz, silbato, cuenta y descansos |
 | `js/guion.js` | Qué serie toca y cómo se apunta. Sin DOM |

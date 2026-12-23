@@ -1,6 +1,7 @@
 /* Dominada · configuración inicial y los controles que comparte con Ajustes. */
 import * as L from "./logica.js";
 import { A, esc } from "./comun.js";
+import { saludHTML } from "./legal.js";
 
 export function equipoHTML(sel) {
   return Object.entries(A.cat.equipos).map(([id, e]) => `
@@ -36,7 +37,7 @@ export function nivelHTML(cad, sel, equipo) {
 }
 export function vAlta() {
   const a = A.alta, paso = a.paso;
-  const puntos = `<div class="puntos">${[0, 1, 2, 3, 4].map(i => `<i class="${i <= paso ? "on" : ""}"></i>`).join("")}</div>`;
+  const puntos = `<div class="puntos">${[0, 1, 2, 3, 4, 5].map(i => `<i class="${i <= paso ? "on" : ""}"></i>`).join("")}</div>`;
   let cuerpo = "";
   if (paso === 0) cuerpo = `
     <div class="portada">
@@ -49,20 +50,25 @@ export function vAlta() {
         <li><b>Propone la sesión de hoy</b> según tus días y tu equipo.</li>
         <li><b>Se ajusta sola</b> con tus reps y cómo te ha ido. Sin castigos: si no llegas, repites o bajas un paso.</li>
       </ul>
-      <p class="nota">Sin cuenta. Todo se guarda en este móvil y funciona sin conexión.</p>
+      <p class="nota">Sin cuenta. Todo se guarda en este móvil y funciona sin conexión. <a href="#privacidad">Privacidad</a></p>
     </div>
     <button class="btn principal" data-acc="alta-sig">Empezar</button>`;
   if (paso === 1) cuerpo = `
+    <h2>Antes de entrenar</h2>
+    <div class="legal">${saludHTML()}</div>
+    <p class="nota">Lo tienes siempre en Ajustes.</p>
+    <div class="fila"><button class="btn" data-acc="alta-ant">Atrás</button><button class="btn principal" data-acc="alta-sig">Entendido, seguir</button></div>`;
+  if (paso === 2) cuerpo = `
     <h2>¿Qué quieres conseguir?</h2>
     <p class="nota">La app hará tu plan para llegar: etapas, plazos e hitos de cada semana. Puedes cambiarlo cuando quieras.</p>
     <div class="lista">${objetivoHTML(a.figura)}</div>
     <div class="fila"><button class="btn" data-acc="alta-ant">Atrás</button><button class="btn principal" data-acc="alta-sig">Seguir</button></div>`;
-  if (paso === 2) cuerpo = `
+  if (paso === 3) cuerpo = `
     <h2>¿Qué tienes para entrenar?</h2>
     <p class="nota">Marca lo que tengas. Si te falta algo, cada ejercicio tiene una variante con lo que hay.</p>
     <div class="lista">${equipoHTML(a.equipo)}</div>
     <div class="fila"><button class="btn" data-acc="alta-ant">Atrás</button><button class="btn principal" data-acc="alta-sig">Seguir</button></div>`;
-  if (paso === 3) cuerpo = `
+  if (paso === 4) cuerpo = `
     <h2>¿Qué días puedes entrenar?</h2>
     <p class="nota">Puedes cambiarlo cuando quieras en Ajustes.</p>
     ${diasHTML(a.dias)}
@@ -70,7 +76,7 @@ export function vAlta() {
     ${tiempoHTML(a.minutos)}
     <p class="nota">Con menos tiempo, algunos ejercicios pasan de 3 a 2 series. Al principio las sesiones ya son cortas.</p>
     <div class="fila"><button class="btn" data-acc="alta-ant">Atrás</button><button class="btn principal" data-acc="alta-sig" ${a.dias.length ? "" : "disabled"}>Seguir</button></div>`;
-  if (paso === 4) cuerpo = `
+  if (paso === 5) cuerpo = `
     <h2>¿Dónde estás en cada cadena?</h2>
     <p class="nota">Elige el ejercicio más difícil que haces bien. Si no lo sabes, deja el primero. En la primera sesión de cada cadena harás una prueba y la app ajustará el nivel sola.</p>
     <div class="lista">${A.cat.cadenas.map(c => `
