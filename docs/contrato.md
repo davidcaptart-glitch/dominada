@@ -1,7 +1,7 @@
 # Contrato de datos de Dominada con la suite
 
 Estado: **conectada con Plato** desde la versión 7 (`js/suite.js`). Plato coordina la suite: Dominada le
-manda sus entrenos y lee de él la semana. Con Zancada, Táper y Objetivo no habla directamente.
+manda sus entrenos y lee de él la semana. Con Zancada y Táper no habla directamente.
 El contrato común está en `docs/contrato-suite.md` de Plato; si algo difiere, manda ese.
 
 ## Principios
@@ -16,7 +16,7 @@ El contrato común está en `docs/contrato-suite.md` de Plato; si algo difiere, 
 3. **Mensajes con versión.** Cada documento lleva `esquema` (por ejemplo, `dominada.carga.v1`). Un
    cambio que rompa la compatibilidad sube la versión y se publican las dos durante un tiempo.
 4. **Solo resúmenes.** Se comparte lo que la otra app necesita, no el historial completo.
-5. **Sin datos personales sensibles.** Ni peso ni salud: eso lo gestiona Plato o Objetivo.
+5. **Sin datos personales sensibles.** Ni peso ni salud: el peso que apuntas en Dominada no sale de ella.
 
 ## Sobre compartido (los dos transportes)
 
@@ -68,7 +68,6 @@ más. El formato no cambia.
   `seriesEfectivas`, y ajusta la recuperación al día siguiente. Táper ya hace algo parecido con el
   deporte «Calistenia» y sus días fijos. Este mensaje lo sustituye por los días reales.
 - **Zancada** evita poner series o tiradas largas el día siguiente a una sesión con `piernaDura`.
-- **Objetivo** suma sesiones y series por semana para su resumen.
 
 ## 2. Lo que Dominada recibe de Plato: `plato.semana.v1`
 
@@ -80,15 +79,6 @@ Plato ya ha mirado las carreras de Zancada, así que Dominada no las lee.
   No se ofrece si hace más de 8 días que no se entrena pierna. Nunca se salta un entreno por esto.
 - **`deficit`:** «Fácil» suma +1 en vez de +2 y la descarga salta a las 2 sesiones sin avanzar en vez de 3.
 
-## 3. Lo que Dominada publica para Objetivo: `dominada.resumen.v1`
-
-Uno por semana (lunes):
-
-```json
-{ "semana": "2026-12-14", "sesiones": 3, "seriesEfectivas": 24, "pasosSubidos": 2,
-  "cadenas": { "tiron_v": { "paso": "supinas", "objetivo": 7, "unidad": "reps" } } }
-```
-
 ## Qué está hecho y qué falta
 
 | Pieza | Estado |
@@ -97,7 +87,6 @@ Uno por semana (lunes):
 | Escribir `dominada.carga.v1` en el `buzon` de `suite` | Hecho (versión 7) |
 | Exportar los entrenos como archivo | Hecho (versión 7) |
 | Leer `plato.semana.v1`: aplazar pierna y prudencia con déficit | Hecho (versión 7) |
-| `dominada.resumen.v1` | Fase 6 |
 
 ## Aviso sobre compartir dominio
 

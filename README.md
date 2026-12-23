@@ -29,7 +29,7 @@ seguridad** de vez en cuando).
 | `data/movilidad.json` | El calentamiento: movimientos, zonas que preparan y qué zonas pide cada cadena y figura |
 | `data/musculos.json` | Nombres de los músculos y silueta (licencia MIT, ver `LICENCIAS.txt`) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Para instalarla y usarla sin conexión |
-| `docs/contrato.md` | Qué datos compartirá con Plato, Zancada y Objetivo |
+| `docs/contrato.md` | Qué datos comparte con Plato, que coordina la suite |
 | `tests/run.js` | Las pruebas |
 
 ## Cómo decide
@@ -124,6 +124,5 @@ Una copia se comprueba entera antes de restaurarla y se guarda de una vez; si al
 4. **Plan personal** (hecha): objetivo al empezar, plazos y etapas, hitos semanales, tiempo por sesión, fichas con
    errores y músculos, y mapa muscular.
 5. **Conexión con Plato** (hecha), que coordina Dominada, Zancada y Táper.
-6. Resumen semanal para Objetivo, según `docs/contrato.md`.
 
 Referencias de diseño, no de código: Kalimory (cadenas) y Dredfit (regulador). No se ha usado código de ninguna.
