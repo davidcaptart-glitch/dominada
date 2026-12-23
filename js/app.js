@@ -13,6 +13,7 @@ import { vEntrenador, arrancar, parar, pulsar } from "./entrenador.js";
 import { vProgreso, vCadena, activarGrafica } from "./progreso.js";
 import { vArbol, vFigura } from "./arbol.js";
 import { abrirFicha, leerMusculo } from "./musculos.js";
+import * as Peso from "./peso.js";
 import { vSemana } from "./semana.js";
 import { vPlan } from "./plan.js";
 import { vAjustes, exportar, paraPlato, estadoPersistencia } from "./ajustes.js";
@@ -51,11 +52,13 @@ function pintar() {
   window.scrollTo(0, 0);
   Suite.publicar(A.cat, A.estado, A.sesiones, VERSION_APP, hoy());
   if (ruta === "ajustes") estadoPersistencia();
-  if (ruta === "cadena") activarGrafica();
+  if (ruta === "cadena" || ruta === "progreso") activarGrafica();
   if (ruta === "sesion") { arrancarReloj(); pantallaEncendida(); }
   else if (ruta === "entrenador") { arrancar(); pantallaEncendida(); }
   else soltarPantalla();
 }
+/** Vuelve a dibujar sin perder la altura a la que estabas. */
+function repintar() { const y = window.scrollY; pintar(); window.scrollTo(0, y); }
 /** Antes de proponer la sesión, mira si vienes de una pausa o de una semana mala. */
 function revisarPlan() {
   if (!A.borrador && !A.sesiones.some(s => s.fecha === hoy())) {
@@ -172,6 +175,16 @@ document.addEventListener("click", async ev => {
       aviso(!id ? "Hecho. Lo avanzado se conserva." : A.borrador ? "Elegida. Entrará en tu próxima sesión, no en la que tienes a medias." : "Elegida. Entrará en tus próximas sesiones.");
       return pintar();
     }
+    case "peso-guardar": {
+      const kg = Peso.leerKg(document.getElementById("peso").value);
+      if (kg === null) return aviso("Escribe tu peso en kilos, por ejemplo 72,5.");
+      A.estado.pesos = Peso.apuntar(A.estado.pesos, hoy(), kg);
+      await guardarEstado(); return repintar();
+    }
+    case "peso-quitar":
+      if (!confirm("¿Borrar este peso? No se puede deshacer.")) return;
+      A.estado.pesos = Peso.quitar(A.estado.pesos, el.dataset.fecha);
+      await guardarEstado(); return repintar();
     case "para-plato": return paraPlato();
     case "exportar": return exportar();
     case "borrar":
@@ -181,6 +194,7 @@ document.addEventListener("click", async ev => {
       return ir("alta");
   }
 });
+document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.id === "peso") document.querySelector("[data-acc=peso-guardar]").click(); });
 document.addEventListener("input", async ev => {
   const el = ev.target;
   if (el.dataset.valor !== undefined && A.borrador) {

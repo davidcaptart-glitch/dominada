@@ -4,6 +4,7 @@
    En memoria, `paso` es la posición en la cadena. Guardado lleva además `pasoId`, y al abrir manda `pasoId`:
    así se pueden añadir pasos al catálogo sin mover a nadie de ejercicio. */
 import * as L from "./logica.js";
+import { MIN, MAX } from "./peso.js";
 
 export const VERSION_ESTADO = 2;   // 1: solo posición · 2: con pasoId
 export const FORMATO_COPIA = 1;
@@ -54,11 +55,13 @@ export function abrirEstado(cat, guardado) {
   const cadenas = abrirCadenas(cat, guardado.cadenas);
   for (const c of cat.cadenas) cadenas[c.id] ??= L.colocar(cat, c.id, 0);
   const aviso = guardado.aviso ? { ...guardado.aviso, antes: abrirCadenas(cat, guardado.aviso.antes) } : guardado.aviso;
-  const { semana, semanaPasada, planDesde, ...resto } = guardado;
+  const { semana, semanaPasada, planDesde, pesos, ...resto } = guardado;
   return { ...resto, version: VERSION_ESTADO, cadenas, aviso,
-           ...(esFecha(planDesde) && { planDesde }), ...(semanaValida(cat, semana) && { semana }), ...(pasadaValida(semanaPasada) && { semanaPasada }) };
+           ...(esFecha(planDesde) && { planDesde }), ...(semanaValida(cat, semana) && { semana }), ...(pasadaValida(semanaPasada) && { semanaPasada }), ...(pesosValidos(pesos) && { pesos }) };
 }
 
+/** Un peso por día, en orden. */
+const pesosValidos = ps => Array.isArray(ps) && ps.every((p, i) => esObjeto(p) && esFecha(p.fecha) && esNumero(p.kg) && p.kg >= MIN && p.kg <= MAX && (!i || ps[i - 1].fecha < p.fecha));
 const pasadaValida = s => esObjeto(s) && esFecha(s.lunes) && [s.previstas, s.hitos, s.cumplidos].every(n => esEntero(n));
 /** Los hitos de la semana. Si algo no cuadra se descartan, porque la app los vuelve a calcular. */
 const semanaValida = (cat, s) => esObjeto(s) && esFecha(s.lunes) && esFecha(s.desde) && typeof s.clave === "string" && esEntero(s.previstas) &&
@@ -130,6 +133,8 @@ export function leerCopia(cat, datos) {
   if (e.figura && !(L.figura(cat, e.figura) && e.cadenas[e.figura])) throw danada("figura elegida");
   if (e.logros !== undefined && !(esObjeto(e.logros) && Object.entries(e.logros).every(([id, f]) => L.figura(cat, id) && esFecha(f)))) throw danada("figuras conseguidas");
   if (e.aviso && !(esObjeto(e.aviso) && esObjeto(e.aviso.antes) && Object.entries(e.aviso.antes).every(([id, s]) => cadenaValida(cat, id, s)))) throw danada("aviso del plan");
+
+  if (e.pesos !== undefined && !pesosValidos(e.pesos)) throw danada("peso corporal");
 
   if (!Array.isArray(datos.sesiones)) throw danada("faltan las sesiones");
   const mala = datos.sesiones.findIndex(s => !sesionValida(cat, s));

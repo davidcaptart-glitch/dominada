@@ -15,6 +15,7 @@ seguridad** de vez en cuando).
 | `js/logica.js` | El cerebro: variantes según el equipo, sesión de hoy, rotación y regulador. Sin pantalla, se prueba con Node |
 | `js/plazos.js` | El plan a medio plazo: músculos por semana, plazos, etapas de una figura e hitos semanales. También se prueba con Node |
 | `js/marcas.js`, `js/semana.js` | Récords y resumen semanal: el cálculo (sin pantalla) y lo que se ve |
+| `js/peso.js` | Peso corporal: apuntarlo y leerlo junto al progreso. Sin DOM |
 | `js/entrenador.js` | El entrenador: lleva la sesión con voz, silbato, cuenta y descansos |
 | `js/guion.js` | Qué serie toca y cómo se apunta. Sin DOM |
 | `js/dibujo.js` | Figura animada de cada ejercicio, hecha con ángulos del cuerpo. Sin DOM |
@@ -51,6 +52,8 @@ seguridad** de vez en cuando).
 - **Récords.** Tu mejor serie en cada ejercicio. La primera vez que haces uno no es récord: es el punto de partida.
 - **Resumen semanal.** Sesiones, series, hitos, récords, pasos nuevos y músculos de cada semana, de lunes a domingo. Sale en Hoy
   hasta que entrenas en la semana nueva; si no entrenaste, no aparece.
+- **Peso corporal.** Opcional, en Progreso. Compara medias de una semana con lo que has avanzado en las cadenas en las últimas 6 semanas.
+  No cambia el plan, no pone metas y no se envía a Plato. Va en la copia de seguridad.
 - **Mapa muscular.** Series de los últimos 7 días: enteras para el músculo principal y medias para los que ayudan.
 - **Entrenador.** Dice el ejercicio, silba dos veces para empezar y una para descansar, y pasa solo a lo siguiente. Con la
   cámara cuenta las repeticiones completas, no cuenta las cortas y corrige. Si no sabe mirar un ejercicio, marca el ritmo.

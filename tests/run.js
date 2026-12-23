@@ -10,6 +10,7 @@ import * as Pose from "../js/pose.js";
 import * as Guion from "../js/guion.js";
 import { frontalAmplia } from "../js/camara.js";
 import * as M from "../js/marcas.js";
+import * as Peso from "../js/peso.js";
 import * as Dibujo from "../js/dibujo.js";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -583,6 +584,26 @@ t("próximas 4 semanas, de lunes a lunes", prox.map(s => s.lunes).join() === "20
   t("semana: guarda cómo quedó la anterior", dos.semanaPasada?.lunes === lun && dos.semanaPasada.previstas === 3 && dos.semanaPasada.hitos === uno.semana.hitos.length);
   t("semana: rehacer los hitos no pierde el cierre", P.prepararSemana(cat, P.rehacer(uno), [], lun).cambia && P.prepararSemana(cat, P.rehacer(uno), h, "2026-12-21").estado.semanaPasada?.previstas === 3);
   t("semana: el cierre se conserva al guardar", E.abrirEstado(cat, JSON.parse(JSON.stringify(E.sellarEstado(cat, dos)))).semanaPasada?.previstas === 3 && !E.abrirEstado(cat, { ...E.sellarEstado(cat, dos), semanaPasada: { lunes: "x" } }).semanaPasada);
+}
+
+/* --- Peso corporal --- */
+{
+  t("peso: coma, punto y límites", Peso.leerKg("72,5") === 72.5 && Peso.leerKg(" 72.46 ") === 72.5 && ["", "abc", "7", "500", "-70", "1e2", "72,5,1"].every(x => Peso.leerKg(x) === null) && Peso.kgTxt(72) === "72 kg" && Peso.kgTxt(72.5) === "72,5 kg");
+  let ps = Peso.apuntar(undefined, "2026-12-10", 72); ps = Peso.apuntar(ps, "2026-12-01", 73); ps = Peso.apuntar(ps, "2026-12-10", 71);
+  t("peso: uno por día y en orden", ps.map(p => p.fecha + p.kg).join() === "2026-12-0173,2026-12-1071" && Peso.quitar(ps, "2026-12-01").length === 1);
+  const serie = (a, b) => [0, 3, 14, 25, 28].map(n => ({ fecha: L.sumarDias("2026-11-01", n), kg: a + (b - a) * (n < 7 ? 0 : n < 20 ? 0.5 : 1) }));
+  const ses = (n, reps) => ({ id: "s" + n, fecha: L.sumarDias("2026-11-01", n), ejercicios: [{ cadena: "empuje", paso: 3, pasoId: "flexiones", nombre: "Flexiones", series: [reps], modo: "normal" }] });
+  const lee = (a, b, sube) => Peso.lectura(cat, [ses(1, 8), ses(20, sube ? 12 : 8)], serie(a, b));
+  t("peso: poco tiempo, no dice nada", Peso.lectura(cat, [], []) === null && Peso.lectura(cat, [], serie(70, 72).slice(0, 2)) === null);
+  t("peso: más peso y avanza", (r => r.cambio === 2 && r.avanzan === 1 && /aun así/.test(r.texto) && !r.aviso)(lee(70, 72, true)));
+  t("peso: más peso sin avanzar no riñe", /también es progresar/.test(lee(70, 72, false).texto));
+  t("peso: estable", /lo mismo/.test(lee(70, 70.3, true).texto) && /estable/.test(lee(70, 69.7, false).texto));
+  t("peso: solo avisa si baja muy rápido", !lee(80, 78, true).aviso && /rápido/.test(lee(80, 75, true).aviso));
+  const base = E.sellarEstado(cat, L.estadoInicial(cat, { equipo: [], dias: [0] })), copia = pesos => ({ app: "dominada", formato: 1, estado: { ...base, pesos }, sesiones: [] });
+  const falla = pesos => { try { E.leerCopia(cat, copia(pesos)); return false; } catch (e) { return /peso/.test(e.message); } };
+  t("peso: va en la copia", E.leerCopia(cat, copia(ps)).estado.pesos.length === 2 && !E.leerCopia(cat, { ...copia(), estado: base }).estado.pesos);
+  t("peso: rechaza copias dañadas", [[{ fecha: "x", kg: 70 }], [{ fecha: "2026-12-01", kg: "70" }], [{ fecha: "2026-12-01", kg: 5 }], [...ps].reverse(), {}].every(falla));
+  t("peso: no se envía a Plato", !JSON.stringify(Suite.carga(cat, { ...L.estadoInicial(cat, { equipo: [], dias: [0] }), pesos: ps }, [], "2026-12-14")).match(/kg|peso/));
 }
 
 /* --- Figuras animadas --- */
