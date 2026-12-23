@@ -1,0 +1,355 @@
+{
+  "version": 1,
+  "equipos": {
+    "barra": { "nombre": "Barra de dominadas", "detalle": "De puerta, de pared o la de un parque" },
+    "paralelas": { "nombre": "Paralelas", "detalle": "Paralelas de parque, de suelo o un soporte de fondos" },
+    "anillas": { "nombre": "Anillas", "detalle": "Colgadas de una barra, una viga o un árbol" },
+    "bandas": { "nombre": "Bandas elásticas", "detalle": "Bandas largas de asistencia (las de bucle)" },
+    "poste": { "nombre": "Poste vertical o espaldera", "detalle": "Firme, como los de un parque. Solo hace falta para la bandera humana" },
+    "suelo": { "nombre": "Suelo, pared y una silla firme", "detalle": "Siempre cuenta: es lo mínimo para entrenar", "siempre": true }
+  },
+  "cadenas": [
+    {
+      "id": "tiron_v",
+      "nombre": "Tirón vertical",
+      "musculos": ["dorsal", "bíceps", "antebrazo"],
+      "pasos": [
+        { "id": "dead_hang", "nombre": "Dead hang", "unidad": "seg", "rango": [20, 60],
+          "tecnica": "Cuélgate con los brazos estirados y agarre firme. Respira normal.",
+          "variantes": [
+            { "equipo": ["barra"] },
+            { "equipo": ["anillas"], "nombre": "Dead hang en anillas" },
+            { "equipo": [], "nombre": "Remo isométrico con toalla en la puerta", "nota": "Sin barra no puedes colgarte. Pasa una toalla por el pomo de una puerta cerrada, inclínate hacia atrás y aguanta. Con una barra de puerta harías el ejercicio de verdad." }
+          ] },
+        { "id": "active_hang", "nombre": "Colgado activo", "unidad": "seg", "rango": [10, 30],
+          "tecnica": "Colgado, baja los hombros lejos de las orejas sin doblar los codos. Aguanta arriba.",
+          "variantes": [
+            { "equipo": ["barra"] },
+            { "equipo": ["anillas"], "nombre": "Colgado activo en anillas" },
+            { "equipo": ["bandas"], "nombre": "Depresión escapular con banda anclada arriba" },
+            { "equipo": [], "nombre": "Remo isométrico con toalla en la puerta", "nota": "Variante sin barra: trabaja la espalda, pero no la fuerza de colgarte." }
+          ] },
+        { "id": "escapulares", "nombre": "Dominada escapular", "unidad": "reps", "rango": [5, 12],
+          "tecnica": "Desde colgado, sube el cuerpo unos centímetros solo bajando los hombros. Codos rectos.",
+          "variantes": [
+            { "equipo": ["barra"] },
+            { "equipo": ["anillas"], "nombre": "Dominada escapular en anillas" },
+            { "equipo": ["bandas"], "nombre": "Jalón escapular con banda anclada arriba" },
+            { "equipo": [], "nombre": "Remo escapular bajo una mesa", "nota": "Bajo una mesa robusta: tira solo con los hombros, sin doblar codos." }
+          ] },
+        { "id": "supinas_asistidas", "nombre": "Dominadas supinas asistidas", "unidad": "reps", "rango": [5, 10],
+          "tecnica": "Palmas hacia ti. Sube hasta pasar la barbilla y baja controlando hasta estirar los brazos.",
+          "variantes": [
+            { "equipo": ["barra", "bandas"], "nombre": "Dominadas supinas con banda" },
+            { "equipo": ["anillas", "bandas"], "nombre": "Dominadas en anillas con banda" },
+            { "equipo": ["barra"], "nombre": "Negativas supinas (bajar en 5 s)", "nota": "Sube con un salto o una silla y baja en 5 segundos." },
+            { "equipo": ["anillas"], "nombre": "Negativas en anillas (bajar en 5 s)" },
+            { "equipo": ["bandas"], "nombre": "Jalón con banda anclada arriba" },
+            { "equipo": [], "nombre": "Remo bajo mesa, agarre supino", "nota": "Sin barra no hay tirón vertical real; esto trabaja los mismos músculos. Una barra de puerta (unos 25 €) desbloquea la cadena." }
+          ] },
+        { "id": "supinas", "nombre": "Dominadas supinas", "unidad": "reps", "rango": [3, 10],
+          "tecnica": "Palmas hacia ti, sin balanceo. Barbilla por encima de la barra y brazos estirados abajo.",
+          "variantes": [
+            { "equipo": ["barra"] },
+            { "equipo": ["anillas"], "nombre": "Dominadas en anillas" },
+            { "equipo": ["bandas"], "nombre": "Jalón con banda fina anclada arriba" },
+            { "equipo": [], "nombre": "Remo bajo mesa con pies elevados", "nota": "Variante sin barra." }
+          ] },
+        { "id": "neutras", "nombre": "Dominadas neutras", "unidad": "reps", "rango": [5, 10],
+          "tecnica": "Palmas enfrentadas. Sube el pecho hacia las manos.",
+          "variantes": [
+            { "equipo": ["anillas"], "nombre": "Dominadas en anillas, agarre neutro" },
+            { "equipo": ["barra"], "nombre": "Dominadas neutras", "nota": "Usa las asas paralelas de la barra si las tiene; si no, agarre mixto (una mano de cada forma) y cambia cada serie." },
+            { "equipo": ["bandas"], "nombre": "Jalón a una mano con banda" },
+            { "equipo": [], "nombre": "Remo bajo mesa con pausa arriba", "nota": "Variante sin barra." }
+          ] },
+        { "id": "pronas", "nombre": "Dominadas pronas", "unidad": "reps", "rango": [5, 12],
+          "tecnica": "Palmas hacia fuera, manos algo más abiertas que los hombros. Sin patadas.",
+          "variantes": [
+            { "equipo": ["barra"] },
+            { "equipo": ["anillas"], "nombre": "Dominadas en anillas, girando a prono" },
+            { "equipo": ["bandas"], "nombre": "Jalón con banda, agarre abierto" },
+            { "equipo": [], "nombre": "Remo arquero bajo mesa", "nota": "Variante sin barra." }
+          ] },
+        { "id": "pecho_barra", "nombre": "Dominada pecho a barra", "unidad": "reps", "rango": [3, 8],
+          "tecnica": "Tira hasta que el pecho toque la barra, codos hacia atrás y abajo.",
+          "variantes": [
+            { "equipo": ["barra"] },
+            { "equipo": ["anillas"], "nombre": "Dominada pecho a anillas" },
+            { "equipo": [], "nombre": "Remo a una mano bajo mesa", "nota": "Variante sin barra." }
+          ] },
+        { "id": "lsit_pull", "nombre": "Dominada en L", "unidad": "reps", "rango": [3, 8],
+          "tecnica": "Piernas rectas al frente a la altura de la cadera durante toda la dominada.",
+          "variantes": [
+            { "equipo": ["barra"] },
+            { "equipo": ["anillas"], "nombre": "Dominada en L en anillas" },
+            { "equipo": [], "nombre": "Remo bajo mesa con piernas en L", "nota": "Variante sin barra." }
+          ] },
+        { "id": "archer", "nombre": "Dominada arquero", "unidad": "reps", "rango": [3, 6], "lado": true,
+          "tecnica": "Sube hacia una mano mientras el otro brazo se estira. Alterna lados.",
+          "variantes": [
+            { "equipo": ["barra"] },
+            { "equipo": ["anillas"], "nombre": "Dominada arquero en anillas" },
+            { "equipo": [], "nombre": "Remo arquero bajo mesa con pies elevados", "nota": "Variante sin barra." }
+          ] },
+        { "id": "typewriter", "nombre": "Dominada typewriter", "unidad": "reps", "rango": [2, 5], "lado": true,
+          "tecnica": "Arriba, desplázate de una mano a la otra sin bajar la barbilla de la barra.",
+          "variantes": [
+            { "equipo": ["barra"] },
+            { "equipo": [], "nombre": "Remo arquero lento bajo mesa", "nota": "La typewriter necesita barra." }
+          ] },
+        { "id": "una_mano_asistida", "nombre": "Dominada a una mano asistida", "unidad": "reps", "rango": [2, 5], "lado": true,
+          "tecnica": "Una mano en la barra y la otra agarrando una toalla colgada; ayuda lo justo.",
+          "variantes": [
+            { "equipo": ["barra"] },
+            { "equipo": ["anillas"], "nombre": "Dominada a una anilla, la otra mano en la correa" },
+            { "equipo": [], "nombre": "Remo a una mano con pies elevados", "nota": "Variante sin barra." }
+          ] },
+        { "id": "una_mano", "nombre": "Dominada a una mano", "unidad": "reps", "rango": [1, 3], "lado": true,
+          "tecnica": "Una sola mano, cuerpo de lado y sin balanceo. Baja controlando.",
+          "variantes": [
+            { "equipo": ["barra"] },
+            { "equipo": ["anillas"], "nombre": "Dominada a una anilla" },
+            { "equipo": [], "nombre": "Remo a una mano con pies elevados y pausa", "nota": "Variante sin barra." }
+          ] }
+      ]
+    },
+    {
+      "id": "tiron_h",
+      "nombre": "Tirón horizontal",
+      "musculos": ["espalda media", "bíceps", "deltoide posterior"],
+      "pasos": [
+        { "id": "remo_inclinado", "nombre": "Remo inclinado", "unidad": "reps", "rango": [8, 15],
+          "tecnica": "Cuerpo recto a unos 45°. Tira del pecho hacia las manos y aprieta las escápulas.",
+          "variantes": [
+            { "equipo": ["anillas"], "nombre": "Remo inclinado en anillas" },
+            { "equipo": ["bandas"], "nombre": "Remo con banda anclada a la altura del pecho" },
+            { "equipo": [], "nombre": "Remo con toalla en el marco de la puerta", "nota": "Toalla alrededor del marco o del pomo de una puerta cerrada, pies cerca de la puerta." }
+          ] },
+        { "id": "australiano_rodillas", "nombre": "Remo australiano con rodillas dobladas", "unidad": "reps", "rango": [6, 12],
+          "tecnica": "Debajo de la barra, pies apoyados y rodillas dobladas. Pecho a la barra.",
+          "variantes": [
+            { "equipo": ["anillas"], "nombre": "Remo en anillas, rodillas dobladas" },
+            { "equipo": ["paralelas"], "nombre": "Remo bajo paralelas, rodillas dobladas" },
+            { "equipo": [], "nombre": "Remo bajo una mesa robusta, rodillas dobladas", "nota": "Agarra el borde de una mesa que no vuelque." }
+          ] },
+        { "id": "australiano", "nombre": "Remo australiano", "unidad": "reps", "rango": [6, 15],
+          "tecnica": "Cuerpo en tabla, piernas rectas. Sin dejar caer la cadera.",
+          "variantes": [
+            { "equipo": ["anillas"], "nombre": "Remo en anillas, piernas rectas" },
+            { "equipo": ["paralelas"], "nombre": "Remo bajo paralelas" },
+            { "equipo": [], "nombre": "Remo bajo una mesa robusta, piernas rectas" }
+          ] },
+        { "id": "australiano_elevado", "nombre": "Remo australiano con pies elevados", "unidad": "reps", "rango": [6, 12],
+          "tecnica": "Pies sobre una silla, cuerpo paralelo al suelo.",
+          "variantes": [
+            { "equipo": ["anillas"], "nombre": "Remo en anillas con pies elevados" },
+            { "equipo": ["paralelas"], "nombre": "Remo bajo paralelas con pies elevados" },
+            { "equipo": [], "nombre": "Remo bajo mesa con pies en una silla" }
+          ] },
+        { "id": "remo_arquero", "nombre": "Remo arquero", "unidad": "reps", "rango": [3, 8], "lado": true,
+          "tecnica": "Tira hacia una mano mientras el otro brazo queda estirado.",
+          "variantes": [
+            { "equipo": ["anillas"], "nombre": "Remo arquero en anillas" },
+            { "equipo": [], "nombre": "Remo arquero bajo mesa" }
+          ] },
+        { "id": "remo_una_mano_asistido", "nombre": "Remo a una mano asistido", "unidad": "reps", "rango": [3, 6], "lado": true,
+          "tecnica": "Una mano tira; la otra solo toca para ayudar lo mínimo.",
+          "variantes": [
+            { "equipo": ["anillas"], "nombre": "Remo a una anilla, la otra mano en la correa" },
+            { "equipo": [], "nombre": "Remo a una mano bajo mesa, ayudando con la otra" }
+          ] },
+        { "id": "remo_una_mano", "nombre": "Remo a una mano", "unidad": "reps", "rango": [2, 6], "lado": true,
+          "tecnica": "Una sola mano, cuerpo sin girar.",
+          "variantes": [
+            { "equipo": ["anillas"], "nombre": "Remo a una anilla" },
+            { "equipo": [], "nombre": "Remo a una mano bajo mesa" }
+          ] }
+      ]
+    },
+    {
+      "id": "empuje",
+      "nombre": "Empuje",
+      "musculos": ["pecho", "tríceps", "hombro"],
+      "pasos": [
+        { "id": "flex_pared", "nombre": "Flexiones en pared", "unidad": "reps", "rango": [10, 20],
+          "tecnica": "Manos en la pared a la altura del pecho, cuerpo recto. Pecho a la pared.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "flex_inclinadas", "nombre": "Flexiones inclinadas", "unidad": "reps", "rango": [8, 15],
+          "tecnica": "Manos en una mesa o encimera. Cuerpo en tabla, codos a unos 45°.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "flex_rodillas", "nombre": "Flexiones de rodillas", "unidad": "reps", "rango": [8, 15],
+          "tecnica": "Rodillas en el suelo, cadera alineada. Pecho casi al suelo.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "flexiones", "nombre": "Flexiones", "unidad": "reps", "rango": [5, 15],
+          "tecnica": "Cuerpo en tabla, pecho casi al suelo y brazos estirados arriba.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "flex_diamante", "nombre": "Flexiones diamante", "unidad": "reps", "rango": [5, 12],
+          "tecnica": "Manos juntas formando un rombo bajo el pecho. Codos pegados.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "flex_declinadas", "nombre": "Flexiones declinadas", "unidad": "reps", "rango": [6, 12],
+          "tecnica": "Pies en una silla. Sin hundir la zona lumbar.",
+          "variantes": [
+            { "equipo": ["anillas"], "nombre": "Flexiones en anillas", "nota": "Con anillas bajas: más inestables, igual de exigentes." },
+            { "equipo": [], "nombre": "Flexiones declinadas" }
+          ] },
+        { "id": "flex_arquero", "nombre": "Flexiones arquero", "unidad": "reps", "rango": [3, 8], "lado": true,
+          "tecnica": "Manos muy abiertas: bajas hacia una mano con el otro brazo estirado.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "pseudo_planche", "nombre": "Flexiones pseudo planche", "unidad": "reps", "rango": [5, 10],
+          "tecnica": "Manos a la altura de la cintura, dedos hacia fuera, hombros por delante de las manos.",
+          "variantes": [
+            { "equipo": ["paralelas"], "nombre": "Flexiones pseudo planche en paralelas bajas" },
+            { "equipo": [] }
+          ] },
+        { "id": "una_mano_inclinada", "nombre": "Flexión a una mano inclinada", "unidad": "reps", "rango": [3, 6], "lado": true,
+          "tecnica": "Una mano en una mesa, piernas abiertas. Baja recto, sin girar el tronco.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "flex_una_mano", "nombre": "Flexión a una mano", "unidad": "reps", "rango": [1, 5], "lado": true,
+          "tecnica": "En el suelo, piernas abiertas, cadera cuadrada.",
+          "variantes": [ { "equipo": [] } ] }
+      ]
+    },
+    {
+      "id": "fondos",
+      "nombre": "Fondos",
+      "musculos": ["tríceps", "pecho bajo", "hombro"],
+      "pasos": [
+        { "id": "banco_rodillas", "nombre": "Fondos en banco con rodillas dobladas", "unidad": "reps", "rango": [8, 15],
+          "tecnica": "Manos en el borde de una silla firme, pies en el suelo. Baja hasta codos a 90°.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "banco", "nombre": "Fondos en banco con piernas rectas", "unidad": "reps", "rango": [8, 15],
+          "tecnica": "Piernas estiradas, espalda cerca de la silla. Hombros abajo.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "apoyo_paralelas", "nombre": "Apoyo en paralelas", "unidad": "seg", "rango": [15, 30],
+          "tecnica": "Brazos estirados, hombros lejos de las orejas, cuerpo quieto.",
+          "variantes": [
+            { "equipo": ["paralelas"] },
+            { "equipo": [], "nombre": "Apoyo entre dos sillas firmes", "nota": "Dos sillas iguales y estables, respaldos hacia fuera." }
+          ] },
+        { "id": "negativas_fondos", "nombre": "Fondos negativos", "unidad": "reps", "rango": [3, 6],
+          "tecnica": "Empieza arriba y baja en 5 segundos. Sube con los pies.",
+          "variantes": [
+            { "equipo": ["paralelas"] },
+            { "equipo": [], "nombre": "Fondos negativos entre dos sillas" }
+          ] },
+        { "id": "fondos", "nombre": "Fondos en paralelas", "unidad": "reps", "rango": [3, 10],
+          "tecnica": "Baja hasta que el hombro quede a la altura del codo y sube del todo.",
+          "variantes": [
+            { "equipo": ["paralelas"] },
+            { "equipo": [], "nombre": "Fondos entre dos sillas" }
+          ] },
+        { "id": "fondos_pausa", "nombre": "Fondos con pausa abajo", "unidad": "reps", "rango": [5, 10],
+          "tecnica": "2 segundos quieto abajo antes de subir.",
+          "variantes": [
+            { "equipo": ["paralelas"] },
+            { "equipo": [], "nombre": "Fondos con pausa entre dos sillas" }
+          ] },
+        { "id": "apoyo_anillas", "nombre": "Apoyo en anillas", "unidad": "seg", "rango": [10, 30],
+          "tecnica": "Brazos pegados al cuerpo, anillas quietas. Si puedes, gira las palmas hacia fuera.",
+          "variantes": [
+            { "equipo": ["anillas"] },
+            { "equipo": ["paralelas"], "nombre": "Apoyo en paralelas con hombros bajos", "nota": "Sin anillas: apoyo más largo y tenso." },
+            { "equipo": [], "nombre": "Apoyo entre dos sillas" }
+          ] },
+        { "id": "fondos_anillas", "nombre": "Fondos en anillas", "unidad": "reps", "rango": [3, 10],
+          "tecnica": "Anillas pegadas al cuerpo todo el recorrido. Sube hasta bloquear.",
+          "variantes": [
+            { "equipo": ["anillas"] },
+            { "equipo": ["paralelas"], "nombre": "Fondos lentos en paralelas (3 s abajo, 3 s arriba)" },
+            { "equipo": [], "nombre": "Fondos lentos entre dos sillas" }
+          ] }
+      ]
+    },
+    {
+      "id": "pierna",
+      "nombre": "Pierna",
+      "musculos": ["cuádriceps", "glúteo", "isquios"],
+      "pasos": [
+        { "id": "sentadilla_asistida", "nombre": "Sentadilla asistida", "unidad": "reps", "rango": [8, 15],
+          "tecnica": "Agárrate a una puerta o mesa. Baja hasta que el muslo pase la horizontal.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "sentadilla", "nombre": "Sentadilla", "unidad": "reps", "rango": [10, 25],
+          "tecnica": "Pies al ancho de hombros, talones en el suelo, espalda neutra.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "zancada_atras", "nombre": "Zancada atrás", "unidad": "reps", "rango": [8, 12], "lado": true,
+          "tecnica": "Paso largo atrás y baja la rodilla de atrás casi al suelo.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "bulgara", "nombre": "Sentadilla búlgara", "unidad": "reps", "rango": [6, 12], "lado": true,
+          "tecnica": "Pie de atrás sobre una silla. Tronco algo inclinado, rodilla de delante estable.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "pistol_caja", "nombre": "Sentadilla a una pierna a la silla", "unidad": "reps", "rango": [5, 10], "lado": true,
+          "tecnica": "A una pierna, baja hasta tocar una silla y sube sin impulso.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "pistol_asistida", "nombre": "Pistol asistida", "unidad": "reps", "rango": [3, 8], "lado": true,
+          "tecnica": "Pierna libre al frente, agárrate para equilibrarte y baja del todo.",
+          "variantes": [
+            { "equipo": ["anillas"], "nombre": "Pistol agarrado a las anillas" },
+            { "equipo": ["bandas"], "nombre": "Pistol agarrado a una banda anclada" },
+            { "equipo": [], "nombre": "Pistol agarrado al marco de una puerta" }
+          ] },
+        { "id": "pistol", "nombre": "Pistol", "unidad": "reps", "rango": [3, 8], "lado": true,
+          "tecnica": "Sin ayuda. Brazos al frente para equilibrar.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "shrimp", "nombre": "Sentadilla shrimp", "unidad": "reps", "rango": [3, 6], "lado": true,
+          "tecnica": "Agarra el pie de atrás y baja hasta tocar el suelo con la rodilla.",
+          "variantes": [ { "equipo": [] } ] }
+      ]
+    },
+    {
+      "id": "core",
+      "nombre": "Core",
+      "musculos": ["abdomen", "flexores de cadera"],
+      "pasos": [
+        { "id": "plancha", "nombre": "Plancha", "unidad": "seg", "rango": [20, 60],
+          "tecnica": "Antebrazos en el suelo, cuerpo recto, glúteos apretados.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "hollow_tuck", "nombre": "Hollow body encogido", "unidad": "seg", "rango": [15, 30],
+          "tecnica": "Tumbado, lumbar pegada al suelo, rodillas al pecho y hombros despegados.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "hollow", "nombre": "Hollow body", "unidad": "seg", "rango": [15, 45],
+          "tecnica": "Piernas y brazos estirados y despegados, lumbar siempre pegada.",
+          "variantes": [ { "equipo": [] } ] },
+        { "id": "elev_rodillas", "nombre": "Elevaciones de rodillas colgado", "unidad": "reps", "rango": [6, 12],
+          "tecnica": "Colgado, sube las rodillas al pecho sin balanceo.",
+          "variantes": [
+            { "equipo": ["barra"] },
+            { "equipo": ["anillas"], "nombre": "Elevaciones de rodillas en anillas" },
+            { "equipo": ["paralelas"], "nombre": "Elevaciones de rodillas en paralelas" },
+            { "equipo": [], "nombre": "Elevaciones de rodillas tumbado", "nota": "Sin barra: tumbado, despega la cadera al final." }
+          ] },
+        { "id": "tuck_lsit", "nombre": "L-sit encogido", "unidad": "seg", "rango": [10, 20],
+          "tecnica": "Apoyado en las manos, rodillas al pecho y el cuerpo despegado del suelo.",
+          "variantes": [
+            { "equipo": ["paralelas"], "nombre": "L-sit encogido en paralelas" },
+            { "equipo": [], "nombre": "L-sit encogido en el suelo o entre dos sillas" }
+          ] },
+        { "id": "lsit_una_pierna", "nombre": "L-sit a una pierna", "unidad": "seg", "rango": [8, 15],
+          "tecnica": "Una pierna estirada al frente y la otra encogida. Cambia en cada serie.",
+          "variantes": [
+            { "equipo": ["paralelas"], "nombre": "L-sit a una pierna en paralelas" },
+            { "equipo": [], "nombre": "L-sit a una pierna en el suelo o entre sillas" }
+          ] },
+        { "id": "lsit", "nombre": "L-sit", "unidad": "seg", "rango": [8, 20],
+          "tecnica": "Piernas juntas y rectas a la altura de la cadera, hombros abajo.",
+          "variantes": [
+            { "equipo": ["paralelas"], "nombre": "L-sit en paralelas" },
+            { "equipo": [], "nombre": "L-sit en el suelo o entre dos sillas" }
+          ] },
+        { "id": "toes_bar", "nombre": "Pies a la barra", "unidad": "reps", "rango": [3, 10],
+          "tecnica": "Colgado, sube los pies hasta tocar la barra con las piernas casi rectas.",
+          "variantes": [
+            { "equipo": ["barra"] },
+            { "equipo": ["anillas"], "nombre": "Pies a las anillas" },
+            { "equipo": [], "nombre": "Elevación de piernas tumbado hasta la vela", "nota": "Sin barra: piernas rectas y cadera arriba al final." }
+          ] },
+        { "id": "dragon_negativa", "nombre": "Dragon flag negativo", "unidad": "reps", "rango": [3, 6],
+          "tecnica": "Tumbado agarrado detrás de la cabeza, cuerpo recto y baja en 5 segundos.",
+          "variantes": [ { "equipo": [], "nota": "Agárrate a algo fijo detrás de la cabeza: la pata de un sofá pesado o un banco." } ] },
+        { "id": "dragon_flag", "nombre": "Dragon flag", "unidad": "reps", "rango": [2, 6],
+          "tecnica": "Sube y baja con el cuerpo recto, solo apoyado en los hombros.",
+          "variantes": [ { "equipo": [] } ] }
+      ]
+    }
+  ]
+}
