@@ -1,12 +1,12 @@
-/* Dominada · interfaz: configuración inicial, hoy, sesión, árbol, figuras, progreso y ajustes. */
+/* Dominada · interfaz: configuración inicial, hoy, sesión, árbol, figuras, progreso, gráficas y ajustes. */
 import * as L from "./logica.js";
 import * as DB from "./db.js";
 
-export const VERSION_APP = 2;   // súbela junto a VERSION en sw.js en cada cambio
+export const VERSION_APP = 3;   // súbela junto a VERSION en sw.js en cada cambio
 
 const $app = document.getElementById("app");
 const $nav = document.getElementById("nav");
-const A = { cat: null, estado: null, sesiones: [], borrador: null, alta: null, resumen: null, descanso: null };
+const A = { cat: null, estado: null, sesiones: [], borrador: null, alta: null, resumen: null, crono: null };
 
 /* ---------- Utilidades ---------- */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -47,12 +47,22 @@ async function iniciar() {
 function pintar() {
   const [ruta, param] = A.estado ? (location.hash.slice(1) || "hoy").split("/") : ["alta"];
   document.querySelector("dialog[open]")?.close();
+  if (ruta !== "sesion") A.crono = null;
+  if (ruta === "hoy") revisarPlan();
   $nav.hidden = ruta === "alta" || ruta === "sesion";
-  $nav.querySelectorAll("a").forEach(a => a.classList.toggle("activo", a.getAttribute("href") === "#" + (ruta === "figura" ? "arbol" : ruta)));
-  const vistas = { alta: vAlta, hoy: vHoy, sesion: vSesion, resumen: vResumen, arbol: vArbol, figura: vFigura, progreso: vProgreso, ajustes: vAjustes };
+  $nav.querySelectorAll("a").forEach(a => a.classList.toggle("activo", a.getAttribute("href") === "#" + ({ figura: "arbol", cadena: "progreso" }[ruta] || ruta)));
+  const vistas = { alta: vAlta, hoy: vHoy, sesion: vSesion, resumen: vResumen, arbol: vArbol, figura: vFigura, progreso: vProgreso, cadena: vCadena, ajustes: vAjustes };
   $app.innerHTML = (vistas[ruta] || vHoy)(param);
   window.scrollTo(0, 0);
   if (ruta === "ajustes") estadoPersistencia();
+  if (ruta === "cadena") activarGrafica();
+  if (ruta === "sesion") { arrancarReloj(); pantallaEncendida(); } else soltarPantalla();
+}
+/** Antes de proponer la sesión, mira si vienes de una pausa o de una semana mala. */
+function revisarPlan() {
+  if (A.borrador || A.sesiones.some(s => s.fecha === hoy())) return;
+  const r = L.revisar(A.cat, A.estado, A.sesiones, hoy());
+  if (r.cambia) { A.estado = r.estado; guardarEstado(); }
 }
 
 /* ---------- Configuración inicial ---------- */
@@ -140,15 +150,22 @@ function vHoy() {
     html += `<h1>Hoy descansas</h1>
       <p class="sub">${plan.proxima ? `Próxima: <b>${esc(plan.nombre)}</b> ${esc(cuando(plan.proxima, f))}.` : "No tienes días marcados."}</p></header>
       <p class="nota">Descansar también es entrenar: es cuando el cuerpo se adapta.</p>
+      ${avisoPlanHTML()}
       ${sesionPrevia(plan.sesion)}
       <button class="btn" data-acc="empezar">Entrenar hoy igualmente</button>`;
     return html;
   }
   html += `<h1>${esc(plan.nombre)}</h1><p class="sub">${minutos(plan.sesion)} min aprox.</p></header>
+    ${avisoPlanHTML()}
     ${sesionPrevia(plan.sesion)}
     <button class="btn principal" data-acc="empezar">Empezar</button>
     ${A.estado.figura ? "" : `<p class="nota centro"><a href="#arbol">Elige una figura</a> y la entrenarás dentro de tus sesiones.</p>`}`;
   return html;
+}
+function avisoPlanHTML() {
+  const a = A.estado.aviso;
+  return a ? `<div class="ajuste" role="status"><b>${a.tipo === "semana_mala" ? "Semana dura" : "Qué bien que vuelvas"}</b><p>${esc(a.texto)}</p>
+    <button class="btn texto" data-acc="deshacer-ajuste">Prefiero el plan normal</button></div>` : "";
 }
 function proximaTras(f) {
   for (let n = 1; n <= 7; n++) { const d = L.sumarDias(f, n); if (A.estado.config.dias.includes(L.diaSemana(d))) return d; }
@@ -192,12 +209,18 @@ function vSesion() {
     ${b.ejercicios.map((e, i) => ejercicioHTML(e, i)).join("")}
     <button class="btn principal" data-acc="terminar">Terminar sesión</button>
     <button class="btn texto" data-acc="salir">Volver sin terminar</button>
-    ${descansoHTML()}`;
+    ${A.crono ? cronoHTML() : descansoHTML()}`;
 }
 
 function ejercicioHTML(e, i) {
   const prueba = e.modo === "prueba";
   const sig = prueba && e.siguiente && Number(e.valores[0]) >= e.rango[1];
+  const seg = e.unidad === "seg";
+  const boton = s => {
+    if (e.hechas?.[s]) return `<button class="paso hecha" data-acc="marcar" data-s="${s}" aria-label="Serie ${s + 1} hecha. Desmarcar">✓</button>`;
+    if (seg) return `<button class="paso" data-acc="crono" data-s="${s}" aria-label="Cronometrar serie ${s + 1}${e.lado ? `, lado ${e.lados?.[s] ? 2 : 1}` : ""}">▶${e.lados?.[s] ? "2" : ""}</button>`;
+    return prueba ? "<span></span>" : `<button class="paso marcar" data-acc="marcar" data-s="${s}" aria-label="Marcar serie ${s + 1} como hecha">✓</button>`;
+  };
   return `<article class="ej ${e.saltado ? "saltado" : ""}" data-i="${i}">
     <p class="cad">${esc(e.cadenaNombre)}${e.modo === "descarga" ? ' · <span class="chip">descarga</span>' : ""}${prueba ? ' · <span class="chip prueba">prueba</span>' : ""}</p>
     <h3>${esc(e.nombre)}</h3>
@@ -206,11 +229,11 @@ function ejercicioHTML(e, i) {
     ${e.saltado ? `<p class="nota">Saltado: no cuenta para el plan.</p>` : `
     ${prueba ? `<p class="nota">Una serie al máximo con buena técnica${e.lado ? " (cuenta el lado más débil)" : ""}. Para cuando se rompa la técnica.</p>` : ""}
     <div class="series">${e.valores.map((v, s) => `
-      <div class="serie"><span>${prueba ? "Máximo" : `Serie ${s + 1}`}</span>
+      <div class="serie"><span>${prueba ? "Máximo" : `Serie ${s + 1}`}<small>${seg ? "segundos" : "reps"}</small></span>
         <button class="paso" data-acc="menos" data-s="${s}" aria-label="Menos">−</button>
         <input type="number" inputmode="numeric" min="0" value="${esc(v)}" data-valor="${s}" placeholder="${uLargo(e.unidad)}" aria-label="${uLargo(e.unidad)} serie ${s + 1}">
         <button class="paso" data-acc="mas" data-s="${s}" aria-label="Más">+</button>
-        <small>${e.unidad === "seg" ? "s" : "reps"}</small>
+        ${boton(s)}
       </div>`).join("")}</div>
     ${sig ? `<button class="btn suave" data-acc="probar-sig">Te sobra · probar ahora: ${esc(e.siguiente)}</button>` : ""}
     ${prueba ? "" : `<div class="sens" role="group" aria-label="¿Cómo ha ido?">
@@ -218,32 +241,128 @@ function ejercicioHTML(e, i) {
         <button class="${k} ${e.sensacion === k ? "on" : ""}" data-acc="sens" data-k="${k}" aria-pressed="${e.sensacion === k}">${t}</button>`).join("")}
     </div>`}`}
     <div class="acciones">
-      ${e.saltado ? "" : `<button class="btn texto" data-acc="descanso" data-seg="${e.descanso}">⏱ Descanso ${e.descanso / 60} min</button>`}
+      ${e.saltado ? "" : `<button class="btn texto" data-acc="descanso" data-seg="${e.descanso}">⏱ Descanso ${String(e.descanso / 60).replace(".", ",")} min</button>`}
       <button class="btn texto" data-acc="saltar">${e.saltado ? "Hacerlo" : "Saltar"}</button>
     </div>
   </article>`;
 }
 
+/* Descanso: vive en el borrador ({ fin, total }), así sigue corriendo aunque se recargue la app. */
+const restante = d => Math.max(0, Math.ceil((d.fin - Date.now()) / 1000));
+const mmss = r => `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`;
+const textoDescanso = r => (r === 0 ? "¡A por la siguiente!" : `Descanso ${mmss(r)}`);
 function descansoHTML() {
-  const d = A.descanso;
+  const d = A.borrador?.descanso;
   if (!d) return "";
-  const r = Math.max(0, Math.ceil((d.fin - Date.now()) / 1000));
-  return `<div class="descanso ${r === 0 ? "fin" : ""}" id="descanso">
-    <span>${r === 0 ? "¡A por la siguiente!" : `Descanso ${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`}</span>
-    <button data-acc="desc-mas">+30 s</button><button data-acc="desc-fin">Cerrar</button></div>`;
+  const r = restante(d);
+  return `<div class="descanso ${r === 0 ? "fin" : ""}" id="descanso"><i class="avance" style="width:${(r / d.total) * 100}%"></i>
+    <span>${textoDescanso(r)}</span>
+    <button data-acc="desc-mas">+30 s</button><button data-acc="desc-fin">${r === 0 ? "Cerrar" : "Saltar"}</button></div>`;
 }
-let reloj = null;
-function arrancarDescanso(seg) {
-  A.descanso = { fin: Date.now() + seg * 1000, avisado: false };
-  clearInterval(reloj);
-  reloj = setInterval(() => {
-    const el = document.getElementById("descanso");
-    if (!A.descanso) { clearInterval(reloj); el?.remove(); return; }
-    if (Date.now() >= A.descanso.fin && !A.descanso.avisado) { A.descanso.avisado = true; navigator.vibrate?.([200, 100, 200]); }
-    if (el) el.outerHTML = descansoHTML(); else if (location.hash === "#sesion") $app.insertAdjacentHTML("beforeend", descansoHTML());
-  }, 500);
+async function arrancarDescanso(seg) {
+  A.borrador.descanso = { fin: Date.now() + seg * 1000, total: seg, avisado: false };
+  await guardarBorrador();
   pintarSesionParcial();
 }
+
+/* Cronómetro de aguante: 5 s para colocarte, cuenta hacia arriba y pita al llegar al objetivo. Al parar, apunta los segundos. */
+const PREPARACION = 5;
+function cronoHTML() {
+  const c = A.crono, e = A.borrador.ejercicios[c.i];
+  return `<div class="crono" id="crono" role="dialog" aria-label="Cronómetro">
+    <p>${esc(e.nombre)}${e.lado ? ` · lado ${e.lados?.[c.s] ? 2 : 1}` : ""}</p>
+    <strong id="crono-n">${textoCrono()}</strong>
+    <p id="crono-t">${c.objetivo ? `Objetivo: ${c.objetivo} s` : "Aguanta tu máximo con buena técnica"}</p>
+    <button class="btn suave" data-acc="crono-parar">Parar y apuntar</button>
+    <button class="btn texto" data-acc="crono-cancelar">Cancelar</button></div>`;
+}
+const segCrono = () => Math.floor((Date.now() - A.crono.inicio) / 1000);
+const textoCrono = () => { const n = segCrono(); return n < 0 ? `Prepárate ${-n}` : `${n} s`; };
+async function pararCrono() {
+  const c = A.crono, e = A.borrador.ejercicios[c.i], n = Math.max(0, segCrono());
+  A.crono = null;
+  if (n > 0) {
+    const primerLado = e.lado && !e.lados?.[c.s];
+    e.valores[c.s] = e.lado && !primerLado ? Math.min(n, e.lados[c.s]) : n;   // por lados cuenta el más débil
+    if (primerLado) (e.lados ||= {})[c.s] = n;
+    else { delete e.lados?.[c.s]; return marcarHecha(e, c.s); }
+  }
+  await guardarBorrador(); pintarSesionParcial();
+}
+async function marcarHecha(e, s) {
+  (e.hechas ||= [])[s] = true;
+  const quedan = A.borrador.ejercicios.some(x => !x.saltado && x.valores.some((_, k) => !x.hechas?.[k]));
+  if (quedan) return arrancarDescanso(e.descanso);
+  A.borrador.descanso = null;
+  await guardarBorrador(); pintarSesionParcial();
+}
+
+/* Un solo reloj para los dos. Cambia textos sin rehacer los botones, para no perder toques. */
+let reloj = null;
+function arrancarReloj() {
+  clearInterval(reloj);
+  reloj = setInterval(() => {
+    if (location.hash !== "#sesion" || !A.borrador) return clearInterval(reloj);
+    const c = A.crono, d = A.borrador.descanso;
+    if (c) {
+      if (!document.getElementById("crono")) return;   // aún no se ha dibujado
+      const n = segCrono();
+      if (n !== c.visto) {
+        c.visto = n;
+        document.getElementById("crono-n").textContent = textoCrono();
+        if (n < 0 && n >= -3) pitar(1, 660);
+        if (n === 0) pitar(1, 990);
+        if (c.objetivo && n >= c.objetivo && !c.avisado) {
+          c.avisado = true; pitar(2);
+          document.getElementById("crono-t").textContent = "¡Objetivo! Para cuando quieras.";
+          document.getElementById("crono").classList.add("fin");
+        }
+      }
+      return;
+    }
+    const el = document.getElementById("descanso");
+    if (!d || !el) return;
+    const r = restante(d);
+    el.querySelector("span").textContent = textoDescanso(r);
+    el.querySelector(".avance").style.width = `${(r / d.total) * 100}%`;
+    el.classList.toggle("fin", r === 0);
+    el.querySelector("[data-acc=desc-fin]").textContent = r === 0 ? "Cerrar" : "Saltar";
+    if (r === 0 && !d.avisado) { d.avisado = true; guardarBorrador(); if (Date.now() - d.fin < 5000) pitar(2); }
+  }, 200);
+}
+
+/* Sonido y vibración. El navegador solo deja sonar después de un toque, por eso se prepara en el primer clic. */
+let audio = null;
+function prepararAudio() {
+  if (A.estado?.config.sonido === false) return;
+  try { audio ||= new AudioContext(); if (audio.state === "suspended") audio.resume(); } catch { /* sin sonido */ }
+}
+function pitar(veces = 1, tono = 880) {
+  navigator.vibrate?.(Array(veces).fill([150, 100]).flat());
+  if (!audio || A.estado.config.sonido === false) return;
+  for (let k = 0; k < veces; k++) {
+    const t = audio.currentTime + k * 0.25, o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = tono; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.2);
+  }
+}
+
+/* Pantalla encendida durante la sesión: con el móvil bloqueado no sonaría el aviso. */
+let bloqueo = null;
+async function pantallaEncendida() {
+  if (bloqueo || !navigator.wakeLock || document.visibilityState !== "visible") return;
+  try {
+    bloqueo = await navigator.wakeLock.request("screen");
+    bloqueo.addEventListener("release", () => { bloqueo = null; });
+    if (location.hash !== "#sesion") soltarPantalla();
+  } catch { bloqueo = null; }
+}
+function soltarPantalla() { bloqueo?.release().catch(() => {}); }
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !A.estado) return;
+  if (location.hash === "#sesion") pantallaEncendida();
+  else if (["", "#hoy"].includes(location.hash)) pintar();   // puede haber cambiado el día
+});
 function pintarSesionParcial() {
   const y = window.scrollY;
   $app.innerHTML = vSesion();
@@ -252,6 +371,11 @@ function pintarSesionParcial() {
 
 async function terminar() {
   const b = A.borrador;
+  // Marcar es opcional: solo se avisa si has marcado alguna serie en esta sesión
+  const usaMarcas = b.ejercicios.some(e => e.hechas?.some(Boolean));
+  const sinMarcar = !usaMarcas ? 0 : b.ejercicios.filter(e => !e.saltado && e.modo !== "prueba")
+    .reduce((n, e) => n + e.valores.filter((v, s) => Number(v) > 0 && !e.hechas?.[s]).length, 0);
+  if (sinMarcar && !confirm(`${sinMarcar === 1 ? "Hay 1 serie sin marcar y contará" : `Hay ${sinMarcar} series sin marcar y contarán`} como hecha${sinMarcar === 1 ? "" : "s"}. Si no, cancela y ponla${sinMarcar === 1 ? "" : "s"} a 0. ¿Terminar?`)) return;
   const ejercicios = b.ejercicios.map(e => {
     let paso = e.paso, valores = e.saltado ? [] : e.valores.map(Number).filter(v => Number.isFinite(v) && v > 0);
     // Si probó el paso siguiente y no le salió casi nada, se queda con el resultado del paso que sí superó
@@ -270,7 +394,7 @@ async function terminar() {
   sesion.carga = L.cargaDelDia(sesion);
   A.estado = r.estado;
   A.sesiones.unshift(sesion);
-  A.borrador = null; A.descanso = null;
+  A.borrador = null; A.crono = null;
   await Promise.all([guardarEstado(), DB.guardarSesion(sesion), guardarBorrador()]);
   A.resumen = sesion;
   ir("resumen");
@@ -300,6 +424,7 @@ function vProgreso() {
         <h3>${esc(L.variante(p, eq).nombre)}</h3></div><span class="obj">${esc(estadoTxt)}</span></div>
       <div class="barra" title="Dentro del paso: de ${p.rango[0]} a ${p.rango[1]}"><i style="width:${Math.max(4, pct)}%"></i></div>
       <p class="nota">Para subir: ${SERIES_TXT(p.rango[1], p.unidad)}${p.lado ? " por lado" : ""} con buena técnica.</p>
+      <a class="enlace" href="#cadena/${c.id}">Ver gráfica e historial</a>
     </article>`;
   }).join("");
   const hist = A.sesiones.slice(0, 20).map(s => `
@@ -309,6 +434,64 @@ function vProgreso() {
     <h2>Historial</h2>${hist || `<p class="nota">Aún no hay sesiones.</p>`}`;
 }
 const SERIES_TXT = (n, unidad) => `${L.SERIES} × ${unidad === "seg" ? n + " s" : n + " reps"}`;
+
+/* ---------- Gráfica e historial de una cadena ---------- */
+const fechaCorta = iso => L.deISO(iso).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+const SENS = { facil: "Fácil", plan: "En plan", duro: "Duro" };
+const puntosDe = id => L.historial(A.cat, A.sesiones, id).filter(p => p.modo !== "descarga");
+const lecturaHTML = p => `<b>${esc(fechaCorta(p.fecha))}</b> · ${esc(p.nombre)}: ${u(p.unidad, p.mejor)}${p.unidad === "reps" ? (p.mejor === 1 ? " rep" : " reps") : ""}`;
+const G = { ancho: 340, izq: 52, der: 14, arr: 12, aba: 26 };
+
+function graficaHTML(pts) {
+  const min = Math.min(...pts.map(p => p.paso)), max = Math.max(...pts.map(p => p.paso)) + 1;
+  const alto = Math.max(170, Math.min(300, (max - min) * 44 + G.arr + G.aba));
+  const t0 = +L.deISO(pts[0].fecha), t1 = +L.deISO(pts[pts.length - 1].fecha);
+  const x = f => t1 === t0 ? (G.izq + G.ancho - G.der) / 2 : G.izq + 8 + ((+L.deISO(f) - t0) / (t1 - t0)) * (G.ancho - G.der - G.izq - 16);
+  const y = n => alto - G.aba - ((n - min) / (max - min)) * (alto - G.arr - G.aba);
+  const xy = pts.map(p => [x(p.fecha).toFixed(1), y(p.nivel).toFixed(1)]);
+  let ejes = "";
+  for (let n = min; n <= max; n++) ejes += `<line x1="${G.izq}" x2="${G.ancho - G.der}" y1="${y(n)}" y2="${y(n)}"/>`;
+  for (let n = min; n < max; n++) ejes += `<text x="0" y="${y(n + 0.5) + 4}">Paso ${n + 1}</text>`;
+  ejes += `<text x="${x(pts[0].fecha)}" y="${alto - 6}" text-anchor="${t1 === t0 ? "middle" : "start"}">${esc(fechaCorta(pts[0].fecha))}</text>`;
+  if (t1 !== t0) ejes += `<text x="${x(pts[pts.length - 1].fecha)}" y="${alto - 6}" text-anchor="end">${esc(fechaCorta(pts[pts.length - 1].fecha))}</text>`;
+  const puntos = pts.length <= 25 ? xy.map(([a, b]) => `<circle cx="${a}" cy="${b}" r="4"/>`).join("") : "";
+  const [ux, uy] = xy[xy.length - 1];
+  return `<p class="lectura" id="lectura">${lecturaHTML(pts[pts.length - 1])}</p>
+    <svg id="grafica" class="grafica" viewBox="0 0 ${G.ancho} ${alto}" role="img" aria-label="Nivel en la cadena a lo largo del tiempo, de ${esc(fechaCorta(pts[0].fecha))} a ${esc(fechaCorta(pts[pts.length - 1].fecha))}. Los datos están en la lista de sesiones.">
+      <g class="ejes">${ejes}</g><polyline points="${xy.map(p => p.join()).join(" ")}"/>${puntos}
+      <line id="cursor" x1="${ux}" x2="${ux}" y1="${G.arr}" y2="${alto - G.aba}"/><circle id="foco" cx="${ux}" cy="${uy}" r="6"/></svg>`;
+}
+function activarGrafica() {
+  const svg = document.getElementById("grafica");
+  if (!svg) return;
+  const pts = puntosDe(location.hash.split("/")[1]);
+  const xy = svg.querySelector("polyline").getAttribute("points").split(" ").map(p => p.split(",").map(Number));
+  const mover = ev => {
+    const r = svg.getBoundingClientRect(), px = ((ev.clientX - r.left) / r.width) * G.ancho;
+    let k = 0;
+    xy.forEach(([a], i) => { if (Math.abs(a - px) <= Math.abs(xy[k][0] - px)) k = i; });
+    const cur = document.getElementById("cursor"), foco = document.getElementById("foco");
+    cur.setAttribute("x1", xy[k][0]); cur.setAttribute("x2", xy[k][0]);
+    foco.setAttribute("cx", xy[k][0]); foco.setAttribute("cy", xy[k][1]);
+    document.getElementById("lectura").innerHTML = lecturaHTML(pts[k]);
+  };
+  svg.addEventListener("pointermove", mover);
+  svg.addEventListener("pointerdown", mover);
+}
+function vCadena(id) {
+  const c = L.cadena(A.cat, id);
+  if (!c) return vProgreso();
+  const todo = L.historial(A.cat, A.sesiones, id), pts = puntosDe(id);
+  const filas = [...todo].reverse().slice(0, 60).map(p => `<tr><td>${esc(fechaCorta(p.fecha))}</td>
+    <td>${esc(p.nombre)}<small>Paso ${p.paso + 1}</small></td>
+    <td>${p.series.join(" · ")}${p.unidad === "seg" ? " s" : ""}<small>${p.modo === "prueba" ? "Prueba" : p.modo === "descarga" ? "Descarga" : SENS[p.sensacion] || ""}</small></td></tr>`).join("");
+  return `<header class="cab"><p class="fecha"><a href="#progreso">← Progreso</a></p><h1>${esc(c.nombre)}</h1></header>
+    ${pts.length ? `<div class="tarjeta">${graficaHTML(pts)}
+      <p class="nota">Cada franja es un paso. Arriba del todo de la franja está lo que hace falta para subir. ${todo.length > pts.length ? "Las descargas no se dibujan." : ""}</p></div>` : ""}
+    ${todo.length ? `<h2>Sesiones</h2><table class="tabla"><thead><tr><th>Fecha</th><th>Ejercicio</th><th>Series</th></tr></thead><tbody>${filas}</tbody></table>
+      ${todo.length > 60 ? `<p class="nota">Se muestran las 60 últimas de ${todo.length}.</p>` : ""}`
+      : `<p class="nota">Aún no has entrenado esta cadena. Cuando lo hagas, aquí verás cómo avanzas.</p>`}`;
+}
 
 /* ---------- Árbol ---------- */
 function vArbol() {
@@ -409,6 +592,8 @@ function vAjustes() {
   return `<header class="cab"><h1>Ajustes</h1></header>
     <section><h2>Equipamiento</h2><div class="lista" data-zona="equipo">${equipoHTML(c.equipo)}</div></section>
     <section><h2>Días de entreno</h2><div data-zona="dias">${diasHTML(c.dias)}</div></section>
+    <section><h2>Avisos</h2><label class="opcion"><input type="checkbox" data-sonido ${c.sonido === false ? "" : "checked"}>
+      <span><b>Sonido del temporizador</b><small>Pita al acabar el descanso y al llegar al objetivo de segundos</small></span></label></section>
     <section><h2>Nivel por cadena</h2>
       <p class="nota">Si cambias el paso, la próxima sesión de esa cadena empieza con una prueba.</p>
       <div class="lista">${A.cat.cadenas.map(cd => `
@@ -426,6 +611,7 @@ function vAjustes() {
 
 /* ---------- Eventos ---------- */
 document.addEventListener("click", async ev => {
+  prepararAudio();
   const el = ev.target.closest("[data-acc],[data-dia]");
   if (!el || el.tagName === "INPUT") return;
   const acc = el.dataset.acc;
@@ -438,7 +624,7 @@ document.addEventListener("click", async ev => {
     const nueva = lista.includes(d) ? lista.filter(x => x !== d) : [...lista, d].sort((a, b) => a - b);
     if (A.estado) {
       if (!nueva.length) return aviso("Deja al menos un día.");
-      A.estado.config.dias = nueva; await guardarEstado();
+      A.estado = L.cambiarDias(A.estado, nueva); await guardarEstado();
     } else A.alta.dias = nueva;
     return pintar();
   }
@@ -472,13 +658,29 @@ document.addEventListener("click", async ev => {
       const p = L.paso(A.cat, e.cadena, e.paso + 1), sig = L.siguienteNombre(A.cat, A.estado, e.cadena, e.paso + 1);
       const v = L.variante(p, A.estado.config.equipo);
       Object.assign(e, { paso: e.paso + 1, pasoId: p.id, pasoNombre: p.nombre, nombre: v.nombre, nota: v.nota, tecnica: p.tecnica,
-        unidad: p.unidad, lado: !!p.lado, rango: p.rango, descanso: p.unidad === "seg" ? 90 : 120, valores: [""],
+        unidad: p.unidad, lado: !!p.lado, rango: p.rango, descanso: p.unidad === "seg" ? 90 : 120, valores: [""], hechas: [], lados: {},
         siguiente: sig });
       await guardarBorrador(); return pintarSesionParcial();
     }
     case "descanso": return arrancarDescanso(+el.dataset.seg);
-    case "desc-mas": if (A.descanso) A.descanso.fin = Math.max(A.descanso.fin, Date.now()) + 30000; return;
-    case "desc-fin": A.descanso = null; document.getElementById("descanso")?.remove(); return;
+    case "desc-mas": {
+      const d = A.borrador?.descanso; if (!d) return;
+      d.fin = Math.max(d.fin, Date.now()) + 30000; d.avisado = false; d.total = Math.max(d.total, restante(d));
+      return guardarBorrador();
+    }
+    case "desc-fin": A.borrador.descanso = null; document.getElementById("descanso")?.remove(); return guardarBorrador();
+    case "marcar": {
+      const s = +el.dataset.s;
+      if (!e.hechas?.[s]) return marcarHecha(e, s);
+      e.hechas[s] = false; await guardarBorrador(); return pintarSesionParcial();
+    }
+    case "crono":
+      A.crono = { i: +tarjeta.dataset.i, s: +el.dataset.s, inicio: Date.now() + PREPARACION * 1000, objetivo: e.objetivo };
+      A.borrador.descanso = null; await guardarBorrador(); return pintarSesionParcial();
+    case "crono-parar": return pararCrono();
+    case "crono-cancelar": A.crono = null; return pintarSesionParcial();
+    case "deshacer-ajuste":
+      A.estado = L.deshacerAjuste(A.estado); await guardarEstado(); aviso("Hecho: plan normal."); return pintar();
     case "nodo": return abrirFicha(el.dataset.cadena, +el.dataset.paso);
     case "cerrar-ficha": return document.getElementById("ficha").close();
     case "elegir-figura": {
@@ -513,9 +715,11 @@ document.addEventListener("change", async ev => {
     if (A.estado) { A.estado.config.equipo = eq; await guardarEstado(); aviso("Equipo guardado. Los ejercicios se adaptan solos."); pintar(); }
     else A.alta.equipo = eq;
   }
+  if (el.dataset.sonido !== undefined) { A.estado.config.sonido = el.checked; await guardarEstado(); if (el.checked) { prepararAudio(); pitar(2); } }
   if (el.dataset.nivel) A.alta.niveles[el.dataset.nivel] = +el.value;
   if (el.dataset.recolocar) {
     A.estado.cadenas[el.dataset.recolocar] = L.colocar(A.cat, el.dataset.recolocar, +el.value);
+    A.estado.aviso = null;   // ya no se puede deshacer el ajuste sin perder este cambio
     await guardarEstado(); aviso("Hecho. La próxima vez que toque empezarás con una prueba.");
     if (location.hash.startsWith("#figura")) pintar();
   }

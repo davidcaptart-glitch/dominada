@@ -9,7 +9,7 @@ seguridad** de vez en cuando).
 
 | Archivo | Para qué sirve |
 |---|---|
-| `index.html`, `css/`, `js/app.js` | La interfaz: configuración inicial, Hoy, Sesión, Árbol, figuras, Progreso y Ajustes |
+| `index.html`, `css/`, `js/app.js` | La interfaz: configuración inicial, Hoy, Sesión, Árbol, figuras, Progreso con gráficas y Ajustes |
 | `js/logica.js` | El cerebro: variantes según el equipo, sesión de hoy, rotación y regulador. Sin pantalla, se prueba con Node |
 | `js/db.js` | Guardado en el móvil (IndexedDB) y copia de seguridad |
 | `data/catalogo.json` | Las 6 cadenas, cada paso con su rango para subir, su técnica y sus variantes por equipo |
@@ -31,6 +31,14 @@ seguridad** de vez en cuando).
   - «Duro» o no llegas: repites. Dos fallos seguidos: baja el objetivo y, si ya estabas abajo del rango,
     vuelves un paso atrás.
   - Tres sesiones seguidas sin avanzar: la siguiente es de descarga (2 series al 70 %).
+- **Pausas y semanas malas.** Nunca se pierden pasos y siempre puedes pedir el plan normal.
+  - Menos de 10 días sin entrenar: retomas la sesión que tocaba.
+  - De 10 a 20 días: la primera vuelta de cada cadena es suave (2 series al 70 %).
+  - 21 días o más: se vuelve a medir el nivel con una prueba, en el mismo paso.
+  - Semana mala: 2 o más sesiones en 7 días con el 60 % de los ejercicios en «Duro» o sin llegar. Lo próximo es suave.
+- **Cambio de días.** Sigue tocando la misma sesión; si la rotación nueva no la tiene, la más parecida.
+- **Temporizador.** Al marcar una serie (✓) empieza el descanso. Los ejercicios por segundos llevan
+  cronómetro (▶), que apunta el tiempo solo. Marcar es opcional: cuentan los números de cada serie.
 - **Figuras.** Eliges una como objetivo en **Árbol** y entra la primera en las sesiones que le van bien.
   Usa el mismo regulador que las cadenas. Si superas un paso pero te falta base para el siguiente, te
   quedas en él hasta que las cadenas lleguen. Cambiar de figura no borra lo avanzado. Se da por
@@ -60,7 +68,8 @@ Quedará en `https://davidcaptart-glitch.github.io/dominada/`.
    funcionamiento sin conexión y copia de seguridad.
 2. **Árbol y figuras** (hecha): árbol visual, muscle-up, front lever, back lever, planche, bandera y
    handstand, con lo que te falta, bloque de figura en la sesión y equipo opcional.
-3. Regulador fino (semana mala, gráficas) y temporizador mejorado.
+3. **Regulador fino e historial** (hecha): pausas y semanas malas, cambio de días sin saltos, gráfica e
+   historial por cadena, y temporizador de descanso y de aguante.
 4. Interconexión con Plato, Zancada y Objetivo según `docs/contrato.md`.
 
 Referencias de diseño, no de código: Kalimory (cadenas) y Dredfit (regulador). No se ha usado código de ninguna.

@@ -163,6 +163,46 @@ t("figura conseguida con el mínimo del último paso", f1.estado.logros.front_le
 t("el logro solo se anuncia una vez", !una(f1.estado, { paso: 5, series: [4, 4, 4] }).cambios.some(x => x.tipo === "logro"));
 t("con un ejercicio sustituto no se da por conseguida", !una({ ...casi, config: { ...casi.config, equipo: [] } }, { paso: 5, series: [9, 9, 9] }).estado.logros.front_lever);
 
+/* --- Pausas y semana mala --- */
+const listo = { ...est, cadenas: Object.fromEntries(Object.keys(est.cadenas).map(id => [id, { ...est.cadenas[id], calibrar: false, fallos: 1 }])) };
+const sesF = (fecha, sensacion, series = [6, 6, 6]) => ({ id: fecha, fecha, tipo: "tiron", ejercicios: ["tiron_v", "tiron_h", "core"].map(c => ({ cadena: c, paso: 0, modo: "normal", objetivo: 6, series, sensacion })) });
+const rev = (e0, ss, f) => L.revisar(cat, e0, ss, f);
+t("sin sesiones: nada", !rev(listo, [], lunes).cambia);
+t("una semana perdida: nada, retoma donde estaba", !rev(listo, [sesF("2026-12-05", "plan")], lunes).cambia);
+let p1 = rev(listo, [sesF("2026-12-02", "plan")], lunes);
+t("12 días sin entrenar: vuelta suave en todas, mismo paso", p1.cambia && Object.entries(p1.estado.cadenas).every(([id, x]) => x.descarga && x.fallos === 0 && x.paso === listo.cadenas[id].paso));
+t("la misma pausa no se aplica dos veces", !rev(p1.estado, [sesF("2026-12-02", "plan")], martes).cambia);
+t("deshacer devuelve el plan normal", JSON.stringify(L.deshacerAjuste(p1.estado).cadenas) === JSON.stringify(listo.cadenas));
+t("tras deshacer no vuelve a insistir", !rev(L.deshacerAjuste(p1.estado), [sesF("2026-12-02", "plan")], martes).cambia);
+const p2 = rev(p1.estado, [sesF("2026-12-02", "plan")], "2026-12-26");
+t("si la pausa se alarga: prueba de nivel, sin cambiar de paso", p2.estado.cadenas.tiron_v.calibrar && !p2.estado.cadenas.tiron_v.descarga && p2.estado.cadenas.tiron_v.paso === 4);
+t("y deshacer vuelve al plan original", !L.deshacerAjuste(p2.estado).cadenas.tiron_v.descarga && !L.deshacerAjuste(p2.estado).cadenas.tiron_v.calibrar);
+t("una figura elegida durante la pausa no se pierde si se alarga", !!rev(L.elegirFigura(cat, p1.estado, "planche"), [sesF("2026-12-02", "plan")], "2026-12-26").estado.cadenas.planche);
+const mala = [sesF("2026-12-10", "duro"), sesF("2026-12-12", "plan", [3, 2, 2])];
+const p3 = rev(listo, mala, lunes);
+t("semana mala: próxima suave", p3.estado.aviso?.tipo === "semana_mala" && p3.estado.cadenas.empuje.descarga);
+t("una sola sesión mala no es una semana mala", !rev(listo, mala.slice(0, 1), lunes).cambia);
+t("semana normal: nada", !rev(listo, [sesF("2026-12-10", "plan"), sesF("2026-12-12", "duro")], lunes).cambia);
+t("la semana mala ya tratada no cuenta otra vez", !rev(p3.estado, [...mala, sesF("2026-12-15", "duro")], "2026-12-16").cambia);
+const trasSuave = L.cerrarSesion(cat, p3.estado, { fecha: lunes, tipo: "tiron", ejercicios: [{ cadena: "tiron_v", paso: 4, modo: "descarga", series: [2, 2] }] }).estado;
+t("al entrenar se va el aviso y la cadena vuelve a su objetivo", !trasSuave.aviso && !trasSuave.cadenas.tiron_v.descarga && trasSuave.cadenas.tiron_v.objetivo === listo.cadenas.tiron_v.objetivo);
+
+/* --- Cambio de días --- */
+const conTurno = (n, turno) => ({ ...est, config: { ...est.config, dias: [0, 1, 2, 3, 4, 5, 6].slice(0, n) }, turno });
+const toca = e0 => { const rr = L.rotacion(e0.config.dias.length); return rr[e0.turno % rr.length]; };
+t("de 3 a 4 días: sigue tocando pierna", toca(L.cambiarDias(conTurno(3, 5), [0, 1, 3, 4])) === "pierna");
+t("de 4 a 3 días: sigue tocando empuje", toca(L.cambiarDias(conTurno(4, 5), [0, 2, 4])) === "empuje");
+t("de 3 a 2 días: de fondos/empuje a cuerpo completo", L.rotacion(2).includes(toca(L.cambiarDias(conTurno(3, 1), [0, 3]))));
+t("ordena los días y no muta", L.cambiarDias(est, [4, 0]).config.dias.join() === "0,4" && est.config.dias.length === 3);
+
+/* --- Historial para la gráfica --- */
+const hh = L.historial(cat, [
+  { id: "b", fecha: "2026-12-12", ejercicios: [{ cadena: "tiron_v", paso: 5, series: [5, 4], modo: "normal" }] },
+  { id: "a", fecha: "2026-12-10", ejercicios: [{ cadena: "tiron_v", paso: 4, series: [12], modo: "prueba" }, { cadena: "core", paso: 0, series: [30] }] },
+  { id: "c", fecha: "2026-12-13", ejercicios: [{ cadena: "tiron_v", paso: 5, series: [] }] }], "tiron_v");
+t("historial: orden, sin saltados", hh.map(x => x.id).join() === "a,b");
+t("historial: nivel comparable entre pasos", hh[0].nivel === 5 && hh[1].nivel === 5.5, JSON.stringify(hh));
+
 /* --- Contrato --- */
 const carga = L.cargaDelDia(hecho);
 t("carga: formato", carga.origen === "dominada" && carga.fecha === lunes && carga.seriesEfectivas === 3 && carga.intensidad === "dura");

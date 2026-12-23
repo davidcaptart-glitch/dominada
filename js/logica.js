@@ -50,6 +50,15 @@ export function rotacion(nDias) {
   return ["tiron", "empuje", "pierna"];
 }
 
+/** Cambia los días sin perder el hilo: sigue tocando la misma sesión o, si la rotación nueva no la tiene, la más parecida. */
+export function cambiarDias(estado, dias) {
+  const antes = rotacion(estado.config.dias.length), despues = rotacion(dias.length);
+  const pendiente = antes[estado.turno % antes.length];
+  const parecido = t => (t === pendiente ? 99 : TIPOS[t].cadenas.filter(c => TIPOS[pendiente].cadenas.includes(c)).length);
+  const turno = despues.reduce((mejor, t, i) => (parecido(t) > parecido(despues[mejor]) ? i : mejor), 0);
+  return { ...estado, config: { ...estado.config, dias: [...dias].sort((a, b) => a - b) }, turno };
+}
+
 /* ---------- Estado inicial ---------- */
 /** Estado de una cadena al empezar en el paso i. Siempre empieza con una prueba (calibrar) para medir el nivel real. */
 export function colocar(cat, cadenaId, i = 0) {
@@ -189,10 +198,10 @@ export function regular(cat, cadenaId, estadoCadena, registro) {
   // 1) Prueba de nivel
   if (registro.modo === "prueba" || s.calibrar) {
     if (mejorHoy >= max && sig)
-      return { cadena: { ...s, paso: s.paso + 1, objetivo: sig.rango[0], calibrar: true, mejor: 0, fallos: 0, sinMejora: 0 },
+      return { cadena: { ...s, paso: s.paso + 1, objetivo: sig.rango[0], calibrar: true, mejor: 0, fallos: 0, sinMejora: 0, descarga: false },
                cambio: { tipo: "sube", texto: `Te sobra (${unidadTxt(p.unidad, mejorHoy)}): la próxima vez pruebas ${sig.nombre}.` } };
     if (mejorHoy < Math.ceil(min / 2) && ant)
-      return { cadena: { ...s, paso: s.paso - 1, objetivo: ant.rango[0], calibrar: true, mejor: 0, fallos: 0, sinMejora: 0 },
+      return { cadena: { ...s, paso: s.paso - 1, objetivo: ant.rango[0], calibrar: true, mejor: 0, fallos: 0, sinMejora: 0, descarga: false },
                cambio: { tipo: "baja", texto: `Aún no (${unidadTxt(p.unidad, mejorHoy)}): la próxima vez pruebas ${ant.nombre}.` } };
     const obj = Math.min(max, Math.max(inc, Math.floor((mejorHoy * 0.75) / inc) * inc));
     return { cadena: { ...s, objetivo: obj, calibrar: false, mejor: mejorHoy, fallos: 0, sinMejora: 0, descarga: false },
@@ -270,7 +279,7 @@ export function cerrarSesion(cat, estado, sesion) {
       cambios.unshift({ cadena: e.cadena, nombre, tipo: "logro", texto: `¡Figura conseguida! Ya haces ${nombre}.` });
     }
   }
-  return { estado: { ...estado, cadenas, logros, turno: estado.turno + 1 }, cambios };
+  return { estado: { ...estado, cadenas, logros, turno: estado.turno + 1, aviso: null }, cambios };
 }
 
 /** Si la figura iba a subir a un paso para el que falta base, se queda en el actual, arriba del rango, hasta tenerla. */
@@ -292,6 +301,62 @@ function regularFigura(cat, cadenas, e, r) {
 function figuraHecha(cat, equipo, e) {
   const pasos = figura(cat, e.cadena).pasos, p = pasos[pasos.length - 1];
   return pasos[e.paso] === p && Math.max(0, ...nums(e.series)) >= p.rango[0] && !variante(p, equipo).sustituto;
+}
+
+/* ---------- Pausas y semanas malas ---------- */
+export const DIAS_PAUSA = 10;        // sin entrenar: se vuelve con una sesión suave por cadena
+export const DIAS_PAUSA_LARGA = 21;  // sin entrenar: se vuelve a medir el nivel
+
+const costo = e => e.sensacion === "duro" || nums(e.series).reduce((a, b) => a + b, 0) < 0.85 * e.objetivo * SERIES;
+
+/**
+ * Mira el historial y, si vienes de una pausa o de una semana mala, recalcula el plan. No borra ni baja pasos.
+ * Devuelve { estado, cambia }. El estado nuevo lleva `aviso` { tipo, texto, antes } para explicarlo y poder deshacerlo.
+ * Cada pausa o semana mala se trata una sola vez (`ajustado`).
+ */
+export function revisar(cat, estado, sesiones, fecha) {
+  const nada = { estado, cambia: false };
+  if (!sesiones.length) return nada;
+  const ultima = sesiones.reduce((m, s) => (s.fecha > m ? s.fecha : m), "");
+  const dias = Math.round((deISO(fecha) - deISO(ultima)) / 864e5);
+  const aplicar = (tipo, texto, cambio) => {
+    const clave = `${tipo}:${ultima}`;
+    if (estado.ajustado?.clave === clave) return nada;
+    const antes = { ...estado.cadenas, ...estado.aviso?.antes };
+    const cadenas = Object.fromEntries(Object.entries(antes).map(([id, s]) => [id, s.calibrar ? s : { ...s, fallos: 0, sinMejora: 0, ...cambio }]));
+    return { estado: { ...estado, cadenas, ajustado: { clave, fecha }, aviso: { tipo, texto, antes } }, cambia: true };
+  };
+
+  if (dias >= DIAS_PAUSA_LARGA)
+    return aplicar("pausa_larga", `Llevas ${dias} días sin entrenar. Conservas tus pasos, pero primero mides otra vez tu nivel con una prueba.`, { calibrar: true, descarga: false });
+  if (dias >= DIAS_PAUSA)
+    return aplicar("pausa", `Llevas ${dias} días sin entrenar. Vuelves suave: 2 series al 70 % en cada cadena. Después sigues donde estabas.`, { descarga: true });
+
+  // Semana mala: en los últimos 7 días, 2 o más sesiones y la mayoría de los ejercicios en duro o sin llegar
+  const desde = sumarDias(fecha, -6);
+  const semana = sesiones.filter(s => s.fecha >= desde && s.fecha <= fecha && !(estado.ajustado && s.fecha <= estado.ajustado.fecha));
+  const hechos = semana.flatMap(s => s.ejercicios).filter(e => e.modo === "normal" && nums(e.series).length);
+  if (semana.length >= 2 && hechos.length >= 4 && hechos.filter(costo).length >= 0.6 * hechos.length)
+    return aplicar("semana_mala", "Esta semana ha costado casi todo. Lo próximo es suave: 2 series al 70 % en cada cadena. Después sigues donde estabas.", { descarga: true });
+  return nada;
+}
+
+/** Deshace el último ajuste: el plan vuelve a ser el que era. */
+export function deshacerAjuste(estado) {
+  return estado.aviso ? { ...estado, cadenas: { ...estado.cadenas, ...estado.aviso.antes }, aviso: null } : estado;
+}
+
+/* ---------- Historial de una cadena ---------- */
+/**
+ * Un punto por sesión, de la más antigua a la más nueva. `nivel` permite comparar pasos con unidades distintas:
+ * paso (desde 0) + parte del estándar de subida conseguida (de 0 a 1). Así, 2,5 es estar a mitad del tercer paso.
+ */
+export function historial(cat, sesiones, cadenaId) {
+  return sesiones.flatMap(s => s.ejercicios.filter(e => e.cadena === cadenaId && nums(e.series).length).map(e => {
+    const p = paso(cat, cadenaId, e.paso), mejor = Math.max(...nums(e.series));
+    return { id: s.id, fecha: s.fecha, paso: e.paso, nombre: e.nombre, unidad: p.unidad, series: nums(e.series), mejor,
+             modo: e.modo, sensacion: e.sensacion, nivel: e.paso + Math.min(1, mejor / p.rango[1]) };
+  })).sort((a, b) => (a.fecha === b.fecha ? (a.id < b.id ? -1 : 1) : a.fecha < b.fecha ? -1 : 1));
 }
 
 /* ---------- Contrato de datos (ver docs/contrato.md) ---------- */
