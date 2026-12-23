@@ -4,10 +4,11 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import * as L from "../js/logica.js";
 import * as E from "../js/estado.js";
+import * as P from "../js/plazos.js";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const leer = f => JSON.parse(readFileSync(join(raiz, "data", f), "utf8"));
-const cat = { ...leer("catalogo.json"), figuras: leer("figuras.json").figuras, movilidad: leer("movilidad.json") };
+const cat = { ...leer("catalogo.json"), figuras: leer("figuras.json").figuras, movilidad: leer("movilidad.json"), musculos: leer("musculos.json") };
 let ok = 0, ko = 0;
 const t = (nombre, cond, detalle = "") => { if (cond) ok++; else { ko++; console.log(`✗ ${nombre} ${detalle}`); } };
 const reg = (cadenaId, s, series, sensacion = "plan", modo = "normal") =>
@@ -323,6 +324,73 @@ const carga = L.cargaDelDia(hecho);
 t("carga: isquios cuentan como pierna", (x => x.piernaDura && x.grupos.join() === "pierna")(L.cargaDelDia({ fecha: lunes, tipo: "completa_b", ejercicios: [{ cadena: "bisagra", series: [5], sensacion: "duro" }] })));
 t("carga: formato", carga.origen === "dominada" && carga.fecha === lunes && carga.seriesEfectivas === 3 && carga.intensidad === "dura");
 
+/* --- Músculos y fichas --- */
+const musculos = Object.keys(cat.musculos.nombres), silueta = cat.musculos.silueta;
+for (const c of [...cat.cadenas, ...cat.figuras]) for (const p of c.pasos) {
+  const n = `${c.id}/${p.id}`;
+  t(`${n}: 2 errores comunes`, p.errores?.length === 2 && p.errores.every(x => x.length > 10));
+  for (const v of [p, ...p.variantes.filter(x => x.musculos || x.ayudan)])
+    t(`${n}: músculos conocidos y sin repetir`, v.musculos?.length && v.ayudan?.length && [...v.musculos, ...v.ayudan].every(m => musculos.includes(m)) && new Set([...v.musculos, ...v.ayudan]).size === v.musculos.length + v.ayudan.length);
+  // Ni con todo «fácil» se puede ir más rápido que el plazo rápido del paso (la dosis de referencia es entrenar 3 días)
+  const inc = p.unidad === "seg" ? 5 : 1, veces = L.figura(cat, c.id) ? 3 : 1.5, r = (p.rango[1] - p.rango[0]) / inc;
+  t(`${n}: plazo creíble`, p.semanas?.length === 2 && p.semanas[0] < p.semanas[1] && p.semanas[0] >= (r / 2 + 1) / veces - 1e-9, p.semanas?.join());
+}
+t("cada músculo está en la silueta", musculos.every(m => silueta.frente[m] || silueta.espalda[m]));
+const puesta = (fecha, cadena, paso, series, nombre = "") => ({ id: fecha, fecha, tipo: "completa_a", ejercicios: [{ cadena, paso, nombre, series, modo: "normal", sensacion: "plan" }] });
+const ss = P.seriesSemana(cat, [puesta("2026-01-05", "empuje", 3, [8, 8, 8]), puesta("2026-01-11", "empuje", 3, [8, 0]), puesta("2026-01-04", "empuje", 3, [8])], "2026-01-11");
+t("series: 7 días, entera la principal y media la que ayuda", ss.pecho === 4 && ss.hombro === 2 && !ss.dorsal, JSON.stringify(ss));
+t("series: una variante que es otro ejercicio cuenta sus músculos", (x => x.oblicuos === 3 && !x.dorsal)(P.seriesSemana(cat, [puesta("2026-01-11", "bandera", 3, [5, 5, 5], "Plancha lateral con pies en una silla y pierna elevada")], "2026-01-11")));
+
+/* --- Plazos --- */
+const inicio = (dias, extra = {}) => L.estadoInicial(cat, { equipo: ["barra", "paralelas", "anillas", "poste"], dias, ...extra });
+const cero = inicio([0, 2, 4]);
+for (const f of cat.figuras) {
+  const p = P.prevision(cat, cero, f.id), etapas = p.etapas;
+  t(`plazo ${f.id}: horquilla con sentido`, p.semanas[0] >= 12 && p.semanas[1] > p.semanas[0] && p.semanas.every(Number.isFinite), p.semanas.join());
+  t(`plazo ${f.id}: todas las etapas, en orden`, etapas.length === f.pasos.length && etapas.every((e, i) => e.hasta[0] > e.desde[0] && (!i || (e.desde[0] >= etapas[i - 1].hasta[0] && e.desde[1] >= etapas[i - 1].hasta[1]))));
+  t(`plazo ${f.id}: ninguna etapa empieza sin su base`, etapas.every(e => e.base.every(b => e.desde[0] >= b.semanas[0] && e.desde[1] >= b.semanas[1])));
+  t(`plazo ${f.id}: con 1 día se tarda más`, P.prevision(cat, inicio([0]), f.id).semanas[0] > p.semanas[0]);
+  t(`plazo ${f.id}: con más nivel se tarda menos`, P.prevision(cat, inicio([0, 2, 4], { niveles: { tiron_v: 7, tiron_h: 4, empuje: 7, fondos: 5, core: 7 } }), f.id).semanas[1] < p.semanas[1]);
+  t(`refuerzo ${f.id}: 5 músculos con series`, P.refuerzo(cat, L.elegirFigura(cat, cero, f.id), f.id).every(r => musculos.includes(r.id) && r.series > 0));
+}
+t("plazo: la planche tarda más que el pino", P.prevision(cat, cero, "planche").semanas[0] > P.prevision(cat, cero, "handstand").semanas[0]);
+t("plazo: avisa si falta el equipo de la figura", P.prevision(cat, inicio([0, 2, 4], { equipo: [] }), "front_lever").sinEquipo === true && !P.prevision(cat, cero, "front_lever").sinEquipo);
+t("metas generales: una por cadena", P.metas(cat, cero).length === cat.cadenas.length && P.metas(cat, cero).every(m => m.semanas[1] > 0));
+
+/* --- Tiempo por sesión --- */
+const medidas = e => ({ ...e, cadenas: Object.fromEntries(Object.entries(e.cadenas).map(([id, s]) => [id, { ...s, calibrar: false }])) });
+const conNivel = { tiron_v: 7, tiron_h: 4, empuje: 7, fondos: 5, pierna: 5, bisagra: 6, core: 7 };
+const conTiempo = (minutos, figura) => L.sesionDeTipo(cat, medidas(L.elegirFigura(cat, inicio([0, 2, 4], { minutos, niveles: conNivel }), figura)), "completa_a").ejercicios;
+t("60 min o sin límite: 3 series", [60, undefined].every(m => conTiempo(m, "front_lever").every(e => e.series === 3)));
+t("30 min: recorta sin quitar ejercicios y sin tocar la figura", (x => x.length === 5 && x[0].series === 3 && x.some(e => e.series === 2) && L.minutosDe(x) < L.minutosDe(conTiempo(60, "front_lever")))(conTiempo(30, "front_lever")));
+t("45 min: primero recorta lo que no ayuda a la figura", (x => x.find(e => e.cadena === "tiron_v").series >= x.find(e => e.cadena === "pierna").series && x.some(e => e.series === 2))(conTiempo(45, "front_lever")));
+t("con 2 series previstas también se progresa", L.regular(cat, "empuje", { ...L.colocar(cat, "empuje", 3), calibrar: false }, { paso: 3, series: [5, 5], previstas: 2, sensacion: "plan", modo: "normal" }).cadena.objetivo === 6);
+t("con 3 previstas, hacer 2 no cumple", L.regular(cat, "empuje", { ...L.colocar(cat, "empuje", 3), calibrar: false }, { paso: 3, series: [5, 5], sensacion: "plan", modo: "normal" }).cadena.objetivo === 5);
+
+/* --- Hitos semanales --- */
+const lun = "2026-01-05", conFig = medidas(L.elegirFigura(cat, cero, "handstand"));
+const sem = P.prepararSemana(cat, conFig, [], lun);
+t("semana: se fija una vez", sem.cambia && sem.estado.semana.previstas === 3 && !P.prepararSemana(cat, sem.estado, [], "2026-01-08").cambia && P.prepararSemana(cat, sem.estado, [], "2026-01-12").cambia);
+t("semana: un hito por cadena que toca", new Set(sem.estado.semana.hitos.map(h => h.cadena)).size === cat.cadenas.length + 1 && sem.estado.semana.hitos.length === cat.cadenas.length + 1);
+t("semana: sin medir, el hito es medir", P.prepararSemana(cat, cero, [], lun).estado.semana.hitos.every(h => h.tipo === "prueba"));
+t("semana: cambia si cambian los días, el tiempo o la figura", [L.cambiarDias(sem.estado, [0, 1]), { ...sem.estado, config: { ...sem.estado.config, minutos: 30 } }, L.elegirFigura(cat, sem.estado, "planche")].every(e => P.prepararSemana(cat, e, [], lun).cambia));
+t("semana: a mitad de semana solo cuenta lo que queda", P.prepararSemana(cat, conFig, [], "2026-01-08").estado.semana.previstas === 1 && P.prepararSemana(cat, conFig, [], "2026-01-10").estado.semana.hitos.length === 0);
+{ // Hacer la semana tal como se pide cumple todos los hitos; no hacerla no cumple ninguno
+  let e = sem.estado; const hechas = [];
+  for (const fecha of [lun, "2026-01-07", "2026-01-09"]) {
+    const ejercicios = L.planDeHoy(cat, e, fecha).sesion.ejercicios.map(x => ({ ...x, series: Array(x.series).fill(x.objetivo), sensacion: "plan" }));
+    hechas.unshift({ id: fecha, fecha, tipo: "completa_a", ejercicios }); e = L.cerrarSesion(cat, e, { fecha, ejercicios }).estado;
+  }
+  const v = P.verSemana(cat, e, hechas);
+  t("semana cumplida: todos los hitos", v.numero === 1 && v.hechas === 3 && v.hitos.every(h => h.cumplido), JSON.stringify(v.hitos.filter(h => !h.cumplido)));
+  t("semana sin entrenar: ninguno", P.verSemana(cat, sem.estado, []).hitos.every(h => !h.cumplido));
+  t("semana siguiente: es la 2", P.verSemana(cat, P.prepararSemana(cat, e, hechas, "2026-01-12").estado, hechas).numero === 2);
+  t("los hitos sobreviven a guardar y abrir", JSON.stringify(E.abrirEstado(cat, JSON.parse(JSON.stringify(E.sellarEstado(cat, e)))).semana) === JSON.stringify(e.semana));
+  t("hitos dañados: se descartan y se recalculan", !E.abrirEstado(cat, { ...E.sellarEstado(cat, e), semana: { lunes: "x" } }).semana);
+}
+const prox = P.proximasSemanas(cat, conFig, [], lun);
+t("próximas 4 semanas, de lunes a lunes", prox.map(s => s.lunes).join() === "2026-01-12,2026-01-19,2026-01-26,2026-02-02" && prox.every(s => s.hitos.length));
+
 /* --- PWA: todo lo de la app está en el service worker --- */
 const sw = readFileSync(join(raiz, "sw.js"), "utf8");
 const archivos = ["index.html", "manifest.webmanifest", ...readdirSync(join(raiz, "data")).map(f => "data/" + f),
@@ -330,8 +398,8 @@ const archivos = ["index.html", "manifest.webmanifest", ...readdirSync(join(raiz
 for (const f of archivos) t(`sw.js guarda ${f}`, sw.includes(`"${f}"`));
 
 const vSw = sw.match(/VERSION = "dominada-v(\d+)"/)?.[1];
-const vApp = readFileSync(join(raiz, "js/app.js"), "utf8").match(/VERSION_APP = (\d+)/)?.[1];
-t("misma versión en sw.js y app.js", vSw && vSw === vApp, `${vSw} / ${vApp}`);
+const vApp = readFileSync(join(raiz, "js/comun.js"), "utf8").match(/VERSION_APP = (\d+)/)?.[1];
+t("misma versión en sw.js y comun.js", vSw && vSw === vApp, `${vSw} / ${vApp}`);
 
 console.log(`\n✓ ${ok} comprobaciones · ✗ ${ko} fallos`);
 process.exit(ko ? 1 : 0);

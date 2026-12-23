@@ -78,7 +78,7 @@ más. El formato no cambia.
 | `intensidad` | `suave` · `media` · `dura` | |
 | `cargaPierna` | `baja` · `media` · `alta` | |
 
-**Uso previsto en el regulador (fase 4):**
+**Uso previsto en el regulador (fase 5):**
 - Si hoy o mañana hay carrera con `cargaPierna: alta`, la sesión de pierna se cambia por la
   siguiente de la rotación sin pierna, y pierna pasa al siguiente día libre.
 - Con 1 a 3 días todas las sesiones son de cuerpo completo: en ese caso se quitan de la sesión `pierna` e `isquios`
@@ -110,11 +110,11 @@ Uno por semana (lunes):
 | Pieza | Estado |
 |---|---|
 | `cargaDelDia()` y campo `carga` en cada sesión | Hecho (fase 1) |
-| Escribir `dominada.carga.v1` en el `buzon` de `suite` | Fase 4 |
-| Exportar o importar como archivo | Fase 4 |
-| Leer `zancada.carga.v1` y reordenar sesiones | Fase 4 |
-| Leer `plato.energia.v1` | Fase 4 |
-| `dominada.resumen.v1` | Fase 4 |
+| Escribir `dominada.carga.v1` en el `buzon` de `suite` | Fase 5 |
+| Exportar o importar como archivo | Fase 5 |
+| Leer `zancada.carga.v1` y reordenar sesiones | Fase 5 |
+| Leer `plato.energia.v1` | Fase 5 |
+| `dominada.resumen.v1` | Fase 5 |
 
 ## Aviso sobre compartir dominio
 

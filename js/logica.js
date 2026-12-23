@@ -2,13 +2,16 @@
    Sin DOM ni almacenamiento: todo entra por parámetros y sale como objetos nuevos, para poder probarlo con Node. */
 
 export const SERIES = 3;              // series normales por ejercicio
+export const SERIES_CORTAS = 2;       // series cuando la sesión no cabe en tu tiempo
 export const SERIES_DESCARGA = 2;     // series en una sesión de descarga
+export const TIEMPOS = [30, 45, 60];  // minutos por sesión entre los que se elige; 60 no recorta
 export const SESIONES_ESTANCADO = 3;  // sesiones seguidas sin avanzar que disparan una descarga
 export const DIAS_ENTRE_PASOS = 7;    // figuras con `ritmo`: días mínimos entre una subida de paso y la siguiente
 
 /* ---------- Fechas (siempre locales, lunes = 0) ---------- */
 export const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 export const DIAS_CORTOS = ["L", "M", "X", "J", "V", "S", "D"];
+export const diasTxt = n => (n === 1 ? "1 día" : `${n} días`);
 export const hoyISO = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const deISO = iso => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -67,10 +70,10 @@ export function colocar(cat, cadenaId, i = 0) {
   return { paso: i, objetivo: p.rango[0], calibrar: true, fallos: 0, sinMejora: 0, descarga: false, mejor: 0 };
 }
 
-export function estadoInicial(cat, { equipo, dias, niveles = {} }) {
+export function estadoInicial(cat, { equipo, dias, niveles = {}, minutos }) {
   const cadenas = {};
   for (const c of cat.cadenas) cadenas[c.id] = colocar(cat, c.id, Math.min(niveles[c.id] || 0, c.pasos.length - 1));
-  return { version: 2, config: { equipo: [...equipo], dias: [...dias].sort((a, b) => a - b) }, cadenas, turno: 0 };
+  return { version: 2, config: { equipo: [...equipo], dias: [...dias].sort((a, b) => a - b), ...(minutos && { minutos }) }, cadenas, turno: 0 };
 }
 
 /* ---------- Figuras ---------- */
@@ -150,15 +153,33 @@ export function ejercicio(cat, estado, cadenaId) {
   return {
     cadena: cadenaId, cadenaNombre: figura(cat, cadenaId) ? `Figura: ${c.nombre}` : c.nombre, paso: s.paso, pasoId: p.id, pasoNombre: p.nombre,
     nombre: v.nombre, nota: v.nota, tecnica: p.tecnica, unidad: p.unidad, lado: !!p.lado, rango: p.rango,
-    series, objetivo, modo, descanso: descansoDe(cat, cadenaId, s.paso),
+    series, previstas: SERIES, objetivo, modo, descanso: descansoDe(cat, cadenaId, s.paso),
     siguiente: siguienteNombre(cat, estado, cadenaId, s.paso)
   };
+}
+
+/** Minutos que se tarda, con unos 5 de calentamiento. */
+export const minutosDe = ejercicios => Math.round(ejercicios.reduce((a, e) => a + e.series * (e.descanso + 45), 0) / 60 / 5) * 5 + 5;
+
+/**
+ * Ajusta la sesión al tiempo que tienes (config.minutos): pasa ejercicios de 3 a 2 series hasta que quepa. No quita ninguno.
+ * Empieza por lo que menos ayuda a tu figura; la figura no se toca. Con 60 minutos o sin límite no recorta.
+ */
+function ajustarTiempo(cat, estado, ejercicios) {
+  const tope = estado.config.minutos, f = estado.figura && figura(cat, estado.figura);
+  if (!tope || tope >= 60) return ejercicios;
+  const res = [...ejercicios], orden = res.map((_, i) => i).reverse().filter(i => !figura(cat, res[i].cadena) && res[i].modo === "normal");
+  for (const i of [...orden.filter(i => !f?.construye[res[i].cadena]), ...orden.filter(i => f?.construye[res[i].cadena])]) {
+    if (minutosDe(res) <= tope) break;
+    res[i] = { ...res[i], series: SERIES_CORTAS, previstas: SERIES_CORTAS };
+  }
+  return res;
 }
 
 export function sesionDeTipo(cat, estado, tipo) {
   // La figura va primero: pide técnica y hay que hacerla descansado
   const conFigura = estado.figura && figura(cat, estado.figura)?.tipos.includes(tipo) ? [estado.figura] : [];
-  return { tipo, nombre: TIPOS[tipo].nombre, ejercicios: [...conFigura, ...TIPOS[tipo].cadenas].map(id => ejercicio(cat, estado, id)) };
+  return { tipo, nombre: TIPOS[tipo].nombre, ejercicios: ajustarTiempo(cat, estado, [...conFigura, ...TIPOS[tipo].cadenas].map(id => ejercicio(cat, estado, id))) };
 }
 
 /* ---------- Calentamiento ---------- */
@@ -209,7 +230,7 @@ const fmt = (series, obj, u) => `${series} × ${unidadTxt(u, obj)}`;
 
 /**
  * Aplica el resultado de un ejercicio al estado de su cadena.
- * registro = { paso, series: [valores], sensacion: "facil"|"plan"|"duro", modo }
+ * registro = { paso, series: [valores], sensacion: "facil"|"plan"|"duro", modo, previstas } (previstas: series normales, 3 si falta)
  * Devuelve { cadena: estadoNuevo, cambio: { tipo, texto } | null }.
  *  - Prueba: mide el máximo y fija el objetivo (o sube / baja de paso si sobra o falta mucho).
  *  - Fácil y cumplido: +2 (o +10 s), o sube de paso si ya está arriba del rango.
@@ -223,7 +244,7 @@ export function regular(cat, cadenaId, estadoCadena, registro) {
   const p = c.pasos[s.paso];
   const [min, max] = p.rango;
   const inc = incremento(p.unidad);
-  const v = nums(registro.series);
+  const v = nums(registro.series), N = registro.previstas || SERIES;
   if (!v.length) return { cadena: estadoCadena, cambio: null };   // ejercicio saltado: nada cambia
   const mejorHoy = Math.max(...v);
   const sig = c.pasos[s.paso + 1], ant = c.pasos[s.paso - 1];
@@ -243,7 +264,7 @@ export function regular(cat, cadenaId, estadoCadena, registro) {
                cambio: { tipo: "baja", texto: `Aún no (${unidadTxt(p.unidad, mejorHoy)}): la próxima vez pruebas ${ant.nombre}.` } };
     const obj = Math.min(max, Math.max(inc, Math.floor((mejorHoy * 0.75) / inc) * inc));
     return { cadena: { ...s, objetivo: obj, calibrar: false, mejor: mejorHoy, fallos: 0, sinMejora: 0, descarga: false },
-             cambio: { tipo: "medido", texto: `Nivel medido: ${unidadTxt(p.unidad, mejorHoy)} como máximo. Empiezas con ${fmt(SERIES, obj, p.unidad)}.` } };
+             cambio: { tipo: "medido", texto: `Nivel medido: ${unidadTxt(p.unidad, mejorHoy)} como máximo. Empiezas con ${fmt(N, obj, p.unidad)}.` } };
   }
 
   const mejor = Math.max(s.mejor || 0, mejorHoy);
@@ -251,41 +272,41 @@ export function regular(cat, cadenaId, estadoCadena, registro) {
   // 2) Sesión de descarga: no se juzga, solo se vuelve al objetivo normal
   if (registro.modo === "descarga" || s.descarga)
     return { cadena: { ...s, descarga: false, sinMejora: 0, fallos: 0, mejor },
-             cambio: { tipo: "descarga", texto: `Descarga hecha. Vuelves a ${fmt(SERIES, s.objetivo, p.unidad)}.` } };
+             cambio: { tipo: "descarga", texto: `Descarga hecha. Vuelves a ${fmt(N, s.objetivo, p.unidad)}.` } };
 
   const obj = s.objetivo;
-  const cumplido = v.length >= SERIES && v.every(x => x >= obj);
+  const cumplido = v.length >= N && v.every(x => x >= obj);
   const total = v.reduce((a, b) => a + b, 0);
   const sens = registro.sensacion || "plan";
   let r;
 
   if (cumplido && sens !== "duro") {
     const facilDeVerdad = sens === "facil" && Math.min(...v) >= max;
-    if ((obj >= max || facilDeVerdad) && sig) r = subirPaso(`Paso superado. Ahora: ${sig.nombre}, ${fmt(SERIES, sig.rango[0], sig.unidad)}.`);
+    if ((obj >= max || facilDeVerdad) && sig) r = subirPaso(`Paso superado. Ahora: ${sig.nombre}, ${fmt(N, sig.rango[0], sig.unidad)}.`);
     else {
       const nuevo = Math.min(max, obj + (sens === "facil" ? 2 * inc : inc));
-      if (nuevo === obj) r = { cadena: { ...s, fallos: 0, sinMejora: 0, mejor }, cambio: { tipo: "tope", texto: `Tope de la cadena: mantienes ${fmt(SERIES, obj, p.unidad)}.` } };
+      if (nuevo === obj) r = { cadena: { ...s, fallos: 0, sinMejora: 0, mejor }, cambio: { tipo: "tope", texto: `Tope de la cadena: mantienes ${fmt(N, obj, p.unidad)}.` } };
       else r = { cadena: { ...s, objetivo: nuevo, fallos: 0, sinMejora: 0, mejor },
-                 cambio: { tipo: sens === "facil" ? "sube" : "progresa", texto: `${sens === "facil" ? "Fácil" : "Cumplido"}: la próxima, ${fmt(SERIES, nuevo, p.unidad)}.` } };
+                 cambio: { tipo: sens === "facil" ? "sube" : "progresa", texto: `${sens === "facil" ? "Fácil" : "Cumplido"}: la próxima, ${fmt(N, nuevo, p.unidad)}.` } };
     }
   } else if (cumplido) {
     r = { cadena: { ...s, fallos: 0, sinMejora: s.sinMejora + 1, mejor },
-          cambio: { tipo: "repite", texto: `Cumplido pero duro: repites ${fmt(SERIES, obj, p.unidad)} para consolidarlo.` } };
-  } else if (sens !== "duro" && total >= 0.85 * obj * SERIES) {
+          cambio: { tipo: "repite", texto: `Cumplido pero duro: repites ${fmt(N, obj, p.unidad)} para consolidarlo.` } };
+  } else if (sens !== "duro" && total >= 0.85 * obj * N) {
     r = { cadena: { ...s, sinMejora: s.sinMejora + 1, mejor },
-          cambio: { tipo: "repite", texto: `Casi: repites ${fmt(SERIES, obj, p.unidad)}.` } };
+          cambio: { tipo: "repite", texto: `Casi: repites ${fmt(N, obj, p.unidad)}.` } };
   } else if (s.fallos + 1 < 2) {
     r = { cadena: { ...s, fallos: s.fallos + 1, sinMejora: s.sinMejora + 1, mejor },
-          cambio: { tipo: "repite", texto: `Repites ${fmt(SERIES, obj, p.unidad)}. Si vuelve a costar, bajamos un poco.` } };
+          cambio: { tipo: "repite", texto: `Repites ${fmt(N, obj, p.unidad)}. Si vuelve a costar, bajamos un poco.` } };
   } else if (obj <= min && ant) {
     const o = Math.max(ant.rango[0], ant.rango[1] - 2 * incremento(ant.unidad));
     r = { cadena: { ...s, paso: s.paso - 1, objetivo: o, fallos: 0, sinMejora: 0, mejor: 0 },
-          cambio: { tipo: "baja", texto: `Vuelves un paso atrás un tiempo: ${ant.nombre}, ${fmt(SERIES, o, ant.unidad)}.` } };
+          cambio: { tipo: "baja", texto: `Vuelves un paso atrás un tiempo: ${ant.nombre}, ${fmt(N, o, ant.unidad)}.` } };
   } else {
-    const media = Math.floor(total / SERIES / inc) * inc;
+    const media = Math.floor(total / N / inc) * inc;
     const o = Math.max(inc, Math.min(obj - inc, media));
     r = { cadena: { ...s, objetivo: o, fallos: 0, sinMejora: 0, mejor },
-          cambio: { tipo: "baja", texto: `Bajamos a ${fmt(SERIES, o, p.unidad)} para coger ritmo.` } };
+          cambio: { tipo: "baja", texto: `Bajamos a ${fmt(N, o, p.unidad)} para coger ritmo.` } };
   }
 
   if (r.cadena.sinMejora >= SESIONES_ESTANCADO) {
@@ -337,7 +358,7 @@ function regularFigura(cat, cadenas, e, r, fecha) {
   const p = paso(cat, e.cadena, antes), destino = paso(cat, e.cadena, r.cadena.paso);
   const espera = motivo => ({
     cadena: { ...r.cadena, paso: antes, objetivo: p.rango[1], calibrar: false, mejor: Math.max(...nums(e.series)), sesiones: hechas },
-    cambio: { tipo: "espera", texto: `Paso superado. ${motivo} Mientras, mantienes ${fmt(SERIES, p.rango[1], p.unidad)}.` }
+    cambio: { tipo: "espera", texto: `Paso superado. ${motivo} Mientras, mantienes ${fmt(e.previstas || SERIES, p.rango[1], p.unidad)}.` }
   });
   const falta = pideFalta(cat, cadenas, destino);
   if (falta.length) return espera(`Para ${destino.nombre} te falta base: llega a ${falta.map(f => `${f.pasoNombre} (${f.nombre.toLowerCase()})`).join(" y ")}.`);
@@ -360,7 +381,7 @@ function figuraHecha(cat, equipo, e) {
 export const DIAS_PAUSA = 10;        // sin entrenar: se vuelve con una sesión suave por cadena
 export const DIAS_PAUSA_LARGA = 21;  // sin entrenar: se vuelve a medir el nivel
 
-const costo = e => e.sensacion === "duro" || nums(e.series).reduce((a, b) => a + b, 0) < 0.85 * e.objetivo * SERIES;
+const costo = e => e.sensacion === "duro" || nums(e.series).reduce((a, b) => a + b, 0) < 0.85 * e.objetivo * (e.previstas || SERIES);
 
 /**
  * Mira el historial y, si vienes de una pausa o de una semana mala, recalcula el plan. No borra ni baja pasos.

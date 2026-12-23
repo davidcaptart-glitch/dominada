@@ -9,13 +9,17 @@ seguridad** de vez en cuando).
 
 | Archivo | Para qué sirve |
 |---|---|
-| `index.html`, `css/`, `js/app.js` | La interfaz: configuración inicial, Hoy, Sesión, Árbol, figuras, Progreso con gráficas y Ajustes |
+| `index.html`, `css/`, `js/app.js` | La página, los estilos y el arranque: rutas y eventos |
+| `js/alta.js`, `hoy.js`, `sesion.js`, `plan.js`, `arbol.js`, `progreso.js`, `ajustes.js` | Una pantalla en cada archivo |
+| `js/musculos.js`, `js/comun.js` | Silueta y ficha de ejercicio; textos, fechas y datos que comparten las pantallas |
 | `js/logica.js` | El cerebro: variantes según el equipo, sesión de hoy, rotación y regulador. Sin pantalla, se prueba con Node |
+| `js/plazos.js` | El plan a medio plazo: músculos por semana, plazos, etapas de una figura e hitos semanales. También se prueba con Node |
 | `js/estado.js` | Pone al día los datos de versiones anteriores y comprueba las copias antes de restaurarlas |
 | `js/db.js` | Guardado en el móvil (IndexedDB) y copia de seguridad |
-| `data/catalogo.json` | Las 7 cadenas, cada paso con su rango para subir, su técnica y sus variantes por equipo |
+| `data/catalogo.json` | Las 7 cadenas, cada paso con su rango para subir, su técnica, errores comunes, músculos, plazo estimado (`semanas`) y variantes por equipo |
 | `data/figuras.json` | Las 6 figuras: sus pasos, qué pide cada uno de las cadenas (`pide`), qué cadenas la construyen y el equipo opcional |
 | `data/movilidad.json` | El calentamiento: movimientos, zonas que preparan y qué zonas pide cada cadena y figura |
+| `data/musculos.json` | Nombres de los músculos y silueta (licencia MIT, ver `LICENCIAS.txt`) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Para instalarla y usarla sin conexión |
 | `docs/contrato.md` | Qué datos compartirá con Plato, Zancada y Objetivo |
 | `tests/run.js` | Las pruebas |
@@ -26,6 +30,16 @@ seguridad** de vez en cuando).
   empuje y pierna; con 4 se añade tirón y empuje. Con 3 días salen 9 series semanales de tirón, empuje,
   pierna y core. La rotación avanza solo cuando terminas una sesión:
   si pierdes un día o una semana, retomas la que tocaba, sin acumular.
+- **Plan.** Al empezar eliges qué quieres conseguir, qué días y cuántos minutos. La pantalla Plan enseña:
+  - **Hitos de la semana:** se fijan al abrir la app cada semana, simulando que cumples lo que toca. Lo que no sale
+    no se arrastra. Si cambias días, tiempo, equipo o figura, se rehacen.
+  - **Plazo de cada figura:** cada paso tiene `semanas` [rápido, lento] entrenando 3 días. Una etapa empieza cuando
+    acabas la anterior y tienes su base; como las cadenas avanzan a la vez, manda la más lenta. Con menos días se
+    alarga y se recalcula desde tu nivel real. Son estimaciones propias, no datos medidos: por eso van en horquilla.
+  - **Músculos que reforzar:** los que más piden los pasos que quedan, con sus series por semana.
+- **Tiempo por sesión.** Si no cabe en 30 o 45 minutos, algunos ejercicios pasan a 2 series, empezando por los que
+  menos ayudan a tu figura. No se quita ninguno, así que alguna sesión puede pasarse un poco.
+- **Mapa muscular.** Series de los últimos 7 días: enteras para el músculo principal y medias para los que ayudan.
 - **Calentamiento.** De 3 a 5 minutos, opcional, con las zonas que pide la sesión (y la figura, si toca).
   Se puede quitar ese día o siempre, en Ajustes. No cuenta para la progresión.
 - **Prueba de nivel.** La primera vez que entrenas una cadena (o si cambias su nivel en Ajustes), haces
@@ -65,7 +79,7 @@ Abre `http://localhost:8000`. Las pruebas: `node tests/run.js` (Node 18 o más, 
 
 ## Publicar una versión nueva
 
-Sube `VERSION` en `sw.js` y `VERSION_APP` en `js/app.js` (las pruebas comprueban que coinciden). Así
+Sube `VERSION` en `sw.js` y `VERSION_APP` en `js/comun.js` (las pruebas comprueban que coinciden). Así
 los móviles descargan la versión nueva. Si añades un archivo, añádelo también a `SHELL` en `sw.js`.
 
 Para publicarla, igual que Táper: repositorio `dominada` en GitHub y GitHub Pages desde `main`, carpeta raíz.
@@ -85,6 +99,8 @@ Una copia se comprueba entera antes de restaurarla y se guarda de una vez; si al
    handstand, con lo que te falta, bloque de figura en la sesión y equipo opcional.
 3. **Regulador fino e historial** (hecha): pausas y semanas malas, cambio de días sin saltos, gráfica e
    historial por cadena, y temporizador de descanso y de aguante.
-4. Interconexión con Plato, Zancada y Objetivo según `docs/contrato.md`.
+4. **Plan personal** (hecha): objetivo al empezar, plazos y etapas, hitos semanales, tiempo por sesión, fichas con
+   errores y músculos, y mapa muscular.
+5. Interconexión con Plato, Zancada y Objetivo según `docs/contrato.md`.
 
 Referencias de diseño, no de código: Kalimory (cadenas) y Dredfit (regulador). No se ha usado código de ninguna.

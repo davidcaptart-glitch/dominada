@@ -54,8 +54,15 @@ export function abrirEstado(cat, guardado) {
   const cadenas = abrirCadenas(cat, guardado.cadenas);
   for (const c of cat.cadenas) cadenas[c.id] ??= L.colocar(cat, c.id, 0);
   const aviso = guardado.aviso ? { ...guardado.aviso, antes: abrirCadenas(cat, guardado.aviso.antes) } : guardado.aviso;
-  return { ...guardado, version: VERSION_ESTADO, cadenas, aviso };
+  const { semana, planDesde, ...resto } = guardado;
+  return { ...resto, version: VERSION_ESTADO, cadenas, aviso,
+           ...(esFecha(planDesde) && { planDesde }), ...(semanaValida(cat, semana) && { semana }) };
 }
+
+/** Los hitos de la semana. Si algo no cuadra se descartan, porque la app los vuelve a calcular. */
+const semanaValida = (cat, s) => esObjeto(s) && esFecha(s.lunes) && esFecha(s.desde) && typeof s.clave === "string" && esEntero(s.previstas) &&
+  Array.isArray(s.hitos) && s.hitos.every(h => esObjeto(h) && L.cadena(cat, h.cadena)?.pasos.some(p => p.id === h.pasoId) &&
+    ["objetivo", "prueba", "descarga"].includes(h.tipo) && (h.objetivo === null || esNumero(h.objetivo)) && esEntero(h.series, 1, 9));
 
 /** El estado listo para guardar: cada cadena con el identificador de su paso. */
 export function sellarEstado(cat, estado) {
@@ -90,7 +97,7 @@ function sesionValida(cat, s) {
     (s.minutos === undefined || esNumero(s.minutos)) &&
     (s.cambios === undefined || (Array.isArray(s.cambios) && s.cambios.every(c => esObjeto(c) && /^\w+$/.test(c.tipo)))) &&
     s.ejercicios.every(e => esObjeto(e) && !!L.cadena(cat, e.cadena) && posicion(cat, e.cadena, e) >= 0 &&
-      Array.isArray(e.series) && e.series.every(esNumero));
+      Array.isArray(e.series) && e.series.every(esNumero) && (e.previstas === undefined || esEntero(e.previstas, 1, 9)));
 }
 
 /**
@@ -106,7 +113,8 @@ export function leerCopia(cat, datos) {
 
   const c = e.config;
   if (!esObjeto(c) || !Array.isArray(c.equipo) || !c.equipo.every(x => typeof x === "string") ||
-      !Array.isArray(c.dias) || !c.dias.length || new Set(c.dias).size !== c.dias.length || !c.dias.every(d => esEntero(d, 0, 6)))
+      !Array.isArray(c.dias) || !c.dias.length || new Set(c.dias).size !== c.dias.length || !c.dias.every(d => esEntero(d, 0, 6)) ||
+      (c.minutos !== undefined && !L.TIEMPOS.includes(c.minutos)))
     throw danada("configuración");
   if (!esEntero(e.turno)) throw danada("turno de las sesiones");
 

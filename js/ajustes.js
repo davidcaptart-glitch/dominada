@@ -1,0 +1,46 @@
+/* Dominada · ajustes y copia de seguridad. */
+import * as DB from "./db.js";
+import { A, VERSION_APP, esc, hoy } from "./comun.js";
+import { equipoHTML, diasHTML, tiempoHTML, nivelHTML } from "./alta.js";
+
+export function vAjustes() {
+  const c = A.estado.config;
+  return `<header class="cab"><h1>Ajustes</h1></header>
+    <section><h2>Equipamiento</h2><div class="lista" data-zona="equipo">${equipoHTML(c.equipo)}</div></section>
+    <section><h2>Días de entreno</h2><div data-zona="dias">${diasHTML(c.dias)}</div></section>
+    <section><h2>Tiempo por sesión</h2>${tiempoHTML(c.minutos || 60)}<p class="nota">Si una sesión no cabe, algunos ejercicios pasan de 3 a 2 series. No se quita ninguno.</p></section>
+    <section><h2>Objetivo</h2><p class="nota">Se elige en el <a href="#arbol">Árbol</a>. Los plazos y las etapas están en <a href="#plan">Plan</a>.</p></section>
+    <section><h2>Avisos</h2><label class="opcion"><input type="checkbox" data-sonido ${c.sonido === false ? "" : "checked"}>
+      <span><b>Sonido del temporizador</b><small>Pita al acabar el descanso y al llegar al objetivo de segundos</small></span></label></section>
+    <section><h2>Calentamiento</h2><label class="opcion"><input type="checkbox" data-calentar ${c.calentar === false ? "" : "checked"}>
+      <span><b>Proponer calentamiento</b><small>De 3 a 5 minutos al empezar, según lo que toque ese día</small></span></label></section>
+    <section><h2>Nivel por cadena</h2>
+      <p class="nota">Si cambias el paso, la próxima sesión de esa cadena empieza con una prueba.</p>
+      <div class="lista">${A.cat.cadenas.map(cd => `
+        <label class="campo"><span>${esc(cd.nombre)}</span>${nivelHTML(cd, A.estado.cadenas[cd.id].paso, c.equipo).replace("data-nivel", "data-recolocar")}</label>`).join("")}</div>
+    </section>
+    <section><h2>Tus datos</h2>
+      <p class="nota">Todo está guardado solo en este móvil. Haz una copia de vez en cuando por si cambias de móvil o borras el navegador.</p>
+      <p class="nota" id="persist"></p>
+      <button class="btn" data-acc="exportar">Descargar copia de seguridad</button>
+      <label class="btn">Restaurar una copia<input type="file" accept="application/json,.json" data-acc="importar" hidden></label>
+      <button class="btn peligro" data-acc="borrar">Borrar todo y empezar de cero</button>
+    </section>
+    <p class="nota centro">Dominada · versión ${VERSION_APP}</p>`;
+}
+export async function exportar() {
+  const datos = await DB.copia();
+  const nombre = `dominada-copia-${hoy()}.json`;
+  const archivo = new File([JSON.stringify(datos, null, 1)], nombre, { type: "application/json" });
+  if (navigator.canShare?.({ files: [archivo] })) {
+    try { await navigator.share({ files: [archivo], title: "Copia de Dominada" }); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(archivo); a.download = nombre; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+export async function estadoPersistencia() {
+  const p = await DB.pedirPersistencia();
+  const el = document.getElementById("persist");
+  if (el) el.textContent = p ? "✓ El navegador no borrará estos datos aunque falte espacio." : "El navegador podría borrar los datos si le falta espacio: instala la app y haz copias.";
+}
