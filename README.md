@@ -24,7 +24,7 @@ seguridad** de vez en cuando).
 | `js/estado.js` | Pone al día los datos de versiones anteriores y comprueba las copias antes de restaurarlas |
 | `js/db.js` | Guardado en el móvil (IndexedDB) y copia de seguridad |
 | `data/catalogo.json` | Las 7 cadenas, cada paso con su rango para subir, su técnica, errores comunes, músculos, plazo estimado (`semanas`) y variantes por equipo |
-| `data/figuras.json` | Las 6 figuras: sus pasos, qué pide cada uno de las cadenas (`pide`), qué cadenas la construyen y el equipo opcional |
+| `data/figuras.json` | Las 8 figuras: sus pasos, qué pide cada uno de las cadenas (`pide`), qué cadenas la construyen y el equipo opcional |
 | `data/movilidad.json` | El calentamiento: movimientos, zonas que preparan y qué zonas pide cada cadena y figura |
 | `data/musculos.json` | Nombres de los músculos y silueta (licencia MIT, ver `LICENCIAS.txt`) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Para instalarla y usarla sin conexión |
@@ -114,8 +114,8 @@ Una copia se comprueba entera antes de restaurarla y se guarda de una vez; si al
 
 1. **Entrenar hoy** (hecha): configuración, prueba de nivel, las cadenas, sesión de hoy, regulador,
    funcionamiento sin conexión y copia de seguridad.
-2. **Árbol y figuras** (hecha): árbol visual, muscle-up, front lever, back lever, planche, bandera y
-   handstand, con lo que te falta, bloque de figura en la sesión y equipo opcional.
+2. **Árbol y figuras** (hecha): árbol visual, muscle-up, front lever, back lever, planche, bandera,
+   handstand, flexión de pino y V-sit, con lo que te falta, bloque de figura en la sesión y equipo opcional.
 3. **Regulador fino e historial** (hecha): pausas y semanas malas, cambio de días sin saltos, gráfica e
    historial por cadena, y temporizador de descanso y de aguante.
 4. **Plan personal** (hecha): objetivo al empezar, plazos y etapas, hitos semanales, tiempo por sesión, fichas con

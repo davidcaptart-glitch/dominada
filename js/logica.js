@@ -487,7 +487,8 @@ export function historial(cat, sesiones, cadenaId) {
 const GRUPOS = { tiron_v: ["espalda", "biceps"], tiron_h: ["espalda", "biceps"], empuje: ["pecho", "triceps", "hombro"],
                  fondos: ["triceps", "pecho", "hombro"], pierna: ["pierna"], bisagra: ["pierna"], core: ["core"],
                  muscle_up: ["espalda", "biceps", "triceps", "pecho"], front_lever: ["espalda", "core"], back_lever: ["espalda", "hombro", "core"],
-                 planche: ["hombro", "pecho", "core"], bandera: ["espalda", "hombro", "core"], handstand: ["hombro", "core"] };
+                 planche: ["hombro", "pecho", "core"], bandera: ["espalda", "hombro", "core"], handstand: ["hombro", "core"],
+                 hspu: ["hombro", "triceps", "core"], v_sit: ["core", "triceps"] };
 
 export const gruposDe = cadenas => [...new Set(cadenas.flatMap(c => GRUPOS[c] || []))];
 

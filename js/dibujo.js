@@ -142,6 +142,16 @@ const D = {
   bandera: [[q(180, 218, 218, 0, 0, { b2: 142, a2: 142 })], "hombro", 42, 66, { suelo: 1, poste: 17 }],
   // Pino
   pica: [[q(30, 78, 78, 96, 96)], "mano", 88, SUELO, { suelo: 1 }],
+  picaFlexion: [[q(26.8, 75, 75, 99.4, 99.4), q(44, 150.4, 37.4, 120.7, 120.7)], "mano", 84, SUELO, { suelo: 1 }],
+  picaElevada: [[q(68.9, 86.3, 86.3, 131.6, 131.6), q(81.1, 152.8, 35.4, 153.5, 153.5)], "mano", 80, SUELO, { suelo: 1, silla: [32, 96] }],
+  pinoFlexion: [[q(94, 90, 90, -86, -86), q(94, 150, 30, -86, -86)], "mano", 62, SUELO, { suelo: 1, pared: 72 }],
+  pinoCorta: [[q(94, 90, 90, -86, -86), q(94, 128, 52, -86, -86)], "mano", 62, SUELO, { suelo: 1, pared: 72 }],
+  sentadoEleva: [[q(-58, 67, 67, 0, 0), q(-58, 67, 67, -20, -20)], "cadera", 50, 116, { suelo: 1 }],
+  sentadoArriba: [[q(-56, 67, 67, -20, -20)], "cadera", 50, 116, { suelo: 1 }],
+  vEncogido: [[q(-122, 70, 70, -80, 15)], "mano", 48, SUELO, { suelo: 1 }],
+  vAlto: [[q(-112, 78, 78, -18, -18)], "mano", 44, SUELO, { suelo: 1 }],
+  vMedio: [[q(-138, 72, 72, -45, -45)], "mano", 48, SUELO, { suelo: 1 }],
+  vSit: [[q(-150, 75, 75, -72, -72)], "mano", 56, SUELO, { suelo: 1 }],
   pinoL: [[pino(180)], "mano", 82, SUELO, { suelo: 1, pared: 38 }],
   pinoPared: [[q(94, 90, 90, -86, -86)], "mano", 62, SUELO, { suelo: 1, pared: 72 }],
   pinoToques: [[{ ...q(94, 90, 90, -86, -86), b2: 90, a2: 90 }, { ...q(94, 90, 90, -86, -86), b2: 170, a2: 10 }], "mano", 62, SUELO, { suelo: 1, pared: 72 }],
@@ -175,7 +185,9 @@ for (const [nombre, pasos] of Object.entries({
   extension: "bl_extension", german: "bl_german", skinCat: "bl_skin_cat", blEncogido: "bl_tuck", blAvanzado: "bl_tuck_av",
   inclinacion: "pl_inclinacion", rana: "pl_rana", plEncogida: "pl_tuck", plAvanzada: "pl_tuck_av", plAbierta: "pl_straddle", planche: "pl_completa",
   lateral: "ba_lateral", lateralEstrella: "ba_lateral_estrella", banderaApoyo: "ba_apoyo", banderaEncogida: "ba_tuck", banderaBaja: "ba_negativa", banderaAbierta: "ba_straddle", bandera: "ba_completa",
-  pica: "hs_pica", pinoL: "hs_l_pared", pinoPared: "hs_pared", pinoToques: "hs_toques", pinoDespega: "hs_despegues", pino: "hs_libre",
+  pica: "hs_pica hspu_base", pinoL: "hs_l_pared", pinoPared: "hs_pared hspu_aguante", pinoToques: "hs_toques", pinoDespega: "hs_despegues", pino: "hs_libre",
+  picaFlexion: "hspu_pica", picaElevada: "hspu_pica_elevada", pinoCorta: "hspu_parcial", pinoFlexion: "hspu_negativa hspu_completa",
+  sentadoEleva: "vs_elevaciones", sentadoArriba: "vs_compresion", vEncogido: "vs_encogido", vAlto: "vs_l_alto", vMedio: "vs_medio", vSit: "vs_completo",
   marcha: "marcha", cuatroPatas: "munecas_suelo", escapula: "flex_escapular", circulos: "circulos_brazos", toalla: "toalla", bicho: "bicho_muerto", media: "medias_sentadillas", rodillaPared: "rodilla_pared", balanceo: "balanceo_pierna", bisagra: "buenos_dias"
 })) for (const p of pasos.split(" ")) PASO[p] = nombre;
 PASO.bl_straddle = "flAbierto";

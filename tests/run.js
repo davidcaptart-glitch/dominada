@@ -132,7 +132,9 @@ const semanaPerdida = L.planDeHoy(cat, c1.estado, "2026-12-21");
 t("semana perdida: toca la sesión pendiente, no se acumula", semanaPerdida.tipo === "empuje");
 
 /* --- Figuras: catálogo --- */
-t("las seis figuras", cat.figuras.map(f => f.id).join() === "muscle_up,front_lever,back_lever,planche,bandera,handstand");
+t("las ocho figuras", cat.figuras.map(f => f.id).join() === "muscle_up,front_lever,back_lever,planche,bandera,handstand,hspu,v_sit");
+t("cada figura tiene grupos y calentamiento", cat.figuras.every(f => L.gruposDe([f.id]).length && cat.movilidad.prepara[f.id]?.length));
+t("un estado antiguo, sin las figuras nuevas, se abre y puede elegirlas", ["hspu", "v_sit"].every(id => { const e = E.abrirEstado(cat, E.sellarEstado(cat, L.estadoInicial(cat, { equipo: [], dias: [0] }))); return !e.cadenas[id] && L.elegirFigura(cat, e, id).cadenas[id].paso === 0; }));
 for (const f of cat.figuras) {
   t(`${f.id}: textos`, f.resumen && f.cuidado);
   t(`${f.id}: empieza sin pedir base`, !f.pasos[0].pide);

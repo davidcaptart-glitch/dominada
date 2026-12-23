@@ -18,7 +18,9 @@
     "back_lever": ["hombro", "codo", "escapula"],
     "planche": ["muneca", "codo", "hombro", "escapula"],
     "bandera": ["hombro", "escapula", "muneca", "codo"],
-    "handstand": ["muneca", "hombro", "escapula"]
+    "handstand": ["muneca", "hombro", "escapula"],
+    "hspu": ["muneca", "hombro", "escapula"],
+    "v_sit": ["muneca", "isquios", "core", "hombro"]
   },
   "movimientos": [
     { "id": "marcha", "nombre": "Marcha en el sitio", "unidad": "seg", "cantidad": 40, "dura": 45, "zonas": [],
