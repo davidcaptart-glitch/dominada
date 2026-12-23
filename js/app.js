@@ -3,7 +3,7 @@ import * as L from "./logica.js";
 import * as DB from "./db.js";
 import * as E from "./estado.js";
 
-export const VERSION_APP = 4;   // súbela junto a VERSION en sw.js en cada cambio
+export const VERSION_APP = 5;   // súbela junto a VERSION en sw.js en cada cambio
 
 const $app = document.getElementById("app");
 const $nav = document.getElementById("nav");
@@ -31,8 +31,8 @@ const ir = ruta => { if (location.hash !== "#" + ruta) location.hash = ruta; els
 
 /* ---------- Arranque ---------- */
 async function iniciar() {
-  const [cat, fig] = await Promise.all(["data/catalogo.json", "data/figuras.json"].map(async r => (await fetch(r)).json()));
-  A.cat = { ...cat, figuras: fig.figuras };
+  const [cat, fig, movilidad] = await Promise.all(["data/catalogo.json", "data/figuras.json", "data/movilidad.json"].map(async r => (await fetch(r)).json()));
+  A.cat = { ...cat, figuras: fig.figuras, movilidad };
   A.estado = E.abrirEstado(A.cat, await DB.leer("estado"));
   A.borrador = E.abrirBorrador(A.cat, await DB.leer("borrador"));
   A.sesiones = E.abrirSesiones(A.cat, await DB.sesiones()).sort((a, b) => (a.id < b.id ? 1 : -1));
@@ -82,7 +82,7 @@ function diasHTML(sel) {
 function diasNota(n) {
   if (!n) return "Elige al menos un día.";
   const r = L.rotacion(n).map(t => L.TIPOS[t].nombre);
-  const base = n <= 2 ? `Con ${n} ${n === 1 ? "día" : "días"}: sesiones de cuerpo completo alternas.` : `Con ${n} días, la rotación es: ${r.join(" → ")}.`;
+  const base = r.length === 2 ? `Con ${n} ${n === 1 ? "día" : "días"}: sesiones de cuerpo completo alternas.` : `Con ${n} días, la rotación es: ${r.join(" → ")}.`;
   return base + (n === 7 ? " Mejor deja un día de descanso a la semana." : "");
 }
 function nivelHTML(cad, sel, equipo) {
@@ -173,10 +173,15 @@ function proximaTras(f) {
   return f;
 }
 const minutos = s => Math.round(s.ejercicios.reduce((a, e) => a + e.series * (e.descanso + 45), 0) / 60 / 5) * 5 + 5;
+/** El calentamiento de una sesión, o null si se ha quitado en Ajustes. */
+const calentar = s => (A.estado.config.calentar === false ? null : L.calentamiento(A.cat, s));
+const enLista = xs => xs.length > 1 ? `${xs.slice(0, -1).join(", ")} y ${xs.at(-1)}` : xs.join("");
 function sesionPrevia(s) {
+  const c = calentar(s);
   const pruebas = s.ejercicios.some(e => e.modo === "prueba");
   return `<div class="tarjeta">
     ${pruebas ? `<p class="nota">Las marcadas como <b>prueba</b> son una sola serie al máximo con buena técnica: así la app mide tu nivel.</p>` : ""}
+    ${c ? `<p class="nota">Antes, unos ${Math.round(c.segundos / 60)} min de calentamiento: ${esc(enLista(c.zonas))}.</p>` : ""}
     <ol class="previa">${s.ejercicios.map(e => `
       <li><span class="cad">${esc(e.cadenaNombre)}</span><b>${esc(e.nombre)}</b>
       <span class="obj ${e.modo}">${esc(objetivoTxt(e))}${e.lado ? " por lado" : ""}${e.modo === "descarga" ? " · descarga" : ""}</span></li>`).join("")}</ol>
@@ -194,7 +199,7 @@ function nuevoBorrador() {
   const f = hoy();
   const plan = L.planDeHoy(A.cat, A.estado, f);
   A.borrador = {
-    fecha: f, tipo: plan.tipo, nombre: plan.nombre, empezada: Date.now(),
+    fecha: f, tipo: plan.tipo, nombre: plan.nombre, empezada: Date.now(), calentamiento: calentar(plan.sesion),
     ejercicios: plan.sesion.ejercicios.map(e => ({
       ...e, valores: Array(e.series).fill(e.modo === "prueba" ? "" : e.objetivo), sensacion: e.modo === "prueba" ? null : "plan",
       saltado: false, pruebas: []
@@ -207,10 +212,25 @@ function vSesion() {
   const b = A.borrador;
   if (!b) { setTimeout(() => ir("hoy")); return ""; }
   return `<header class="cab"><p class="fecha">${esc(fechaLarga(b.fecha))}</p><h1>${esc(b.nombre)}</h1></header>
+    ${calentamientoHTML(b.calentamiento)}
     ${b.ejercicios.map((e, i) => ejercicioHTML(e, i)).join("")}
     <button class="btn principal" data-acc="terminar">Terminar sesión</button>
     <button class="btn texto" data-acc="salir">Volver sin terminar</button>
     ${A.crono ? cronoHTML() : descansoHTML()}`;
+}
+
+/** Lista opcional: se puede quitar de la sesión y no cuenta para el plan. */
+function calentamientoHTML(c) {
+  if (!c) return "";
+  const hechos = c.movimientos.filter(m => m.hecho).length;
+  if (hechos === c.movimientos.length) return `<p class="nota">✓ Calentamiento hecho.</p>`;
+  return `<section class="tarjeta calienta"><p class="cad">Opcional · ${Math.round(c.segundos / 60)} min</p><h3>Calentamiento</h3>
+    <p class="nota">Suave y sin dolor. Si algo te molesta, sáltalo; si es un dolor agudo o no se va, no entrenes esa zona y consúltalo.</p>
+    <ul>${c.movimientos.map((m, i) => `<li class="${m.hecho ? "hecho" : ""}"><b>${esc(m.nombre)}</b>
+      ${m.unidad === "seg" ? `<button class="btn texto" data-acc="cal-tiempo" data-m="${i}">⏱ ${m.cantidad} s</button>` : `<span>${m.cantidad} reps${m.lado ? " por lado" : ""}</span>`}
+      <button class="paso ${m.hecho ? "hecha" : "marcar"}" data-acc="cal-hecho" data-m="${i}" aria-pressed="${!!m.hecho}" aria-label="${esc(m.nombre)}: ${m.hecho ? "hecho. Desmarcar" : "marcar como hecho"}">✓</button>
+      ${m.hecho ? "" : `<p>${esc(m.tecnica)}</p>`}</li>`).join("")}</ul>
+    <button class="btn texto" data-acc="cal-quitar">Hoy no caliento aquí</button></section>`;
 }
 
 function ejercicioHTML(e, i) {
@@ -248,20 +268,20 @@ function ejercicioHTML(e, i) {
   </article>`;
 }
 
-/* Descanso: vive en el borrador ({ fin, total }), así sigue corriendo aunque se recargue la app. */
+/* Descanso: vive en el borrador ({ fin, total, nombre }; nombre solo en el calentamiento), así sigue corriendo aunque se recargue la app. */
 const restante = d => Math.max(0, Math.ceil((d.fin - Date.now()) / 1000));
 const mmss = r => `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`;
-const textoDescanso = r => (r === 0 ? "¡A por la siguiente!" : `Descanso ${mmss(r)}`);
+const textoDescanso = (d, r) => (r === 0 ? (d.nombre ? "¡Hecho!" : "¡A por la siguiente!") : `${d.nombre || "Descanso"} ${mmss(r)}`);
 function descansoHTML() {
   const d = A.borrador?.descanso;
   if (!d) return "";
   const r = restante(d);
   return `<div class="descanso ${r === 0 ? "fin" : ""}" id="descanso"><i class="avance" style="width:${(r / d.total) * 100}%"></i>
-    <span>${textoDescanso(r)}</span>
+    <span>${esc(textoDescanso(d, r))}</span>
     <button data-acc="desc-mas">+30 s</button><button data-acc="desc-fin">${r === 0 ? "Cerrar" : "Saltar"}</button></div>`;
 }
-async function arrancarDescanso(seg) {
-  A.borrador.descanso = { fin: Date.now() + seg * 1000, total: seg, avisado: false };
+async function arrancarDescanso(seg, nombre) {
+  A.borrador.descanso = { fin: Date.now() + seg * 1000, total: seg, avisado: false, nombre };
   await guardarBorrador();
   pintarSesionParcial();
 }
@@ -324,7 +344,7 @@ function arrancarReloj() {
     const el = document.getElementById("descanso");
     if (!d || !el) return;
     const r = restante(d);
-    el.querySelector("span").textContent = textoDescanso(r);
+    el.querySelector("span").textContent = textoDescanso(d, r);
     el.querySelector(".avance").style.width = `${(r / d.total) * 100}%`;
     el.classList.toggle("fin", r === 0);
     el.querySelector("[data-acc=desc-fin]").textContent = r === 0 ? "Cerrar" : "Saltar";
@@ -506,7 +526,7 @@ function vArbol() {
   }).join("");
   const columnas = A.cat.cadenas.map(c => {
     const s = A.estado.cadenas[c.id], meta = req[c.id] ?? -1;
-    return `<div class="col"><h3>${esc(c.nombre)}</h3><ol>${c.pasos.map((p, i) => {
+    return `<div class="col"><h3>${esc(c.nombre).replace("horizontal", "hori&shy;zontal")}</h3><ol>${c.pasos.map((p, i) => {
       const estado = i < s.paso ? "hecho" : i === s.paso ? "actual" : "";
       const texto = i < s.paso ? "superado" : i === s.paso ? "estás aquí" : "pendiente";
       return `<li class="${estado} ${i <= meta ? "ruta" : ""} ${i === meta ? "meta" : ""}">
@@ -595,6 +615,8 @@ function vAjustes() {
     <section><h2>Días de entreno</h2><div data-zona="dias">${diasHTML(c.dias)}</div></section>
     <section><h2>Avisos</h2><label class="opcion"><input type="checkbox" data-sonido ${c.sonido === false ? "" : "checked"}>
       <span><b>Sonido del temporizador</b><small>Pita al acabar el descanso y al llegar al objetivo de segundos</small></span></label></section>
+    <section><h2>Calentamiento</h2><label class="opcion"><input type="checkbox" data-calentar ${c.calentar === false ? "" : "checked"}>
+      <span><b>Proponer calentamiento</b><small>De 3 a 5 minutos al empezar, según lo que toque ese día</small></span></label></section>
     <section><h2>Nivel por cadena</h2>
       <p class="nota">Si cambias el paso, la próxima sesión de esa cadena empieza con una prueba.</p>
       <div class="lista">${A.cat.cadenas.map(cd => `
@@ -664,6 +686,15 @@ document.addEventListener("click", async ev => {
       await guardarBorrador(); return pintarSesionParcial();
     }
     case "descanso": return arrancarDescanso(+el.dataset.seg);
+    case "cal-tiempo": { const m = A.borrador.calentamiento.movimientos[+el.dataset.m]; return arrancarDescanso(m.cantidad, m.nombre); }
+    case "cal-hecho": {
+      const m = A.borrador.calentamiento.movimientos[+el.dataset.m];
+      m.hecho = !m.hecho; await guardarBorrador(); return pintarSesionParcial();
+    }
+    case "cal-quitar":
+      A.borrador.calentamiento = null;
+      if (A.borrador.descanso?.nombre) A.borrador.descanso = null;
+      await guardarBorrador(); return pintarSesionParcial();
     case "desc-mas": {
       const d = A.borrador?.descanso; if (!d) return;
       d.fin = Math.max(d.fin, Date.now()) + 30000; d.avisado = false; d.total = Math.max(d.total, restante(d));
@@ -717,6 +748,7 @@ document.addEventListener("change", async ev => {
     else A.alta.equipo = eq;
   }
   if (el.dataset.sonido !== undefined) { A.estado.config.sonido = el.checked; await guardarEstado(); if (el.checked) { prepararAudio(); pitar(2); } }
+  if (el.dataset.calentar !== undefined) { A.estado.config.calentar = el.checked; await guardarEstado(); }
   if (el.dataset.nivel) A.alta.niveles[el.dataset.nivel] = +el.value;
   if (el.dataset.recolocar) {
     A.estado.cadenas[el.dataset.recolocar] = L.colocar(A.cat, el.dataset.recolocar, +el.value);

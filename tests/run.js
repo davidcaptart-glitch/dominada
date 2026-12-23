@@ -7,7 +7,7 @@ import * as E from "../js/estado.js";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const leer = f => JSON.parse(readFileSync(join(raiz, "data", f), "utf8"));
-const cat = { ...leer("catalogo.json"), figuras: leer("figuras.json").figuras };
+const cat = { ...leer("catalogo.json"), figuras: leer("figuras.json").figuras, movilidad: leer("movilidad.json") };
 let ok = 0, ko = 0;
 const t = (nombre, cond, detalle = "") => { if (cond) ok++; else { ko++; console.log(`✗ ${nombre} ${detalle}`); } };
 const reg = (cadenaId, s, series, sensacion = "plan", modo = "normal") =>
@@ -40,8 +40,20 @@ t("variante ideal no está adaptada", !L.variante(supAsist, ["barra", "bandas"])
 
 /* --- Rotación y plan de hoy --- */
 t("2 días: cuerpo completo", L.rotacion(2).join() === "completa_a,completa_b");
-t("3 días: tirón/empuje/pierna", L.rotacion(3).join() === "tiron,empuje,pierna");
-const est = L.estadoInicial(cat, { equipo: ["barra"], dias: [0, 2, 4], niveles: { tiron_v: 4 } });
+t("3 días: cuerpo completo", L.rotacion(3).join() === "completa_a,completa_b");
+t("5 días: tirón/empuje/pierna", L.rotacion(5).join() === "tiron,empuje,pierna");
+/** Series por semana de cada grupo, de media, con 3 por cadena. */
+const semanales = n => {
+  const rot = L.rotacion(n), g = { tiron: 0, empuje: 0, pierna: 0, core: 0 };
+  const de = { tiron_v: "tiron", tiron_h: "tiron", empuje: "empuje", fondos: "empuje", pierna: "pierna", bisagra: "pierna", core: "core" };
+  for (const tipo of rot) for (const c of L.TIPOS[tipo].cadenas) g[de[c]] += (L.SERIES * n) / rot.length;
+  return g;
+};
+t("3 días: 9 series por grupo", Object.values(semanales(3)).every(x => x === 9), JSON.stringify(semanales(3)));
+for (let n = 1; n <= 7; n++) t(`${n} días: la pierna recibe al menos dos tercios que el tirón y el empuje`, semanales(n).pierna >= (2 / 3) * Math.max(semanales(n).tiron, semanales(n).empuje) - 1e-9, JSON.stringify(semanales(n)));
+for (let n = 1; n <= 7; n++) for (const c of cat.cadenas) t(`${n} días: se entrena ${c.id}`, L.rotacion(n).some(x => L.TIPOS[x].cadenas.includes(c.id)));
+// Lunes, miércoles, jueves, viernes y sábado: la rotación de tirón, empuje y pierna
+const est = L.estadoInicial(cat, { equipo: ["barra"], dias: [0, 2, 3, 4, 5], niveles: { tiron_v: 4 } });
 t("colocación: nivel elegido", est.cadenas.tiron_v.paso === 4 && est.cadenas.tiron_v.calibrar);
 const lunes = "2026-12-14", martes = "2026-12-15";
 t("2026-12-14 es lunes", L.diaSemana(lunes) === 0);
@@ -199,6 +211,20 @@ fr = cierra(vuelta, { paso: 3, modo: "prueba", series: [20] });
 t("prueba tras una pausa: no se salta el ritmo", fr.estado.cadenas.front_lever.paso === 3 && fr.cambios[0].tipo === "espera" && !fr.estado.cadenas.front_lever.calibrar);
 t("el aviso dice cuántas sesiones quedan", fr.cambios[0].texto.includes("3 sesiones más"), fr.cambios[0].texto);
 
+/* --- Calentamiento --- */
+const mov = cat.movilidad, zonas = Object.keys(mov.zonas);
+t("si hay que apoyar las manos, prepara las muñecas con apoyo", ["empuje", "completa_a"].every(x => L.calentamiento(cat, L.sesionDeTipo(cat, est, x)).movimientos.some(m => m.id === "munecas_suelo")));
+t("movimientos con id único", new Set(mov.movimientos.map(m => m.id)).size === mov.movimientos.length);
+for (const m of mov.movimientos) t(`${m.id}: completo`, m.nombre && m.tecnica && ["reps", "seg"].includes(m.unidad) && m.cantidad > 0 && m.dura > 0 && m.zonas.every(z => zonas.includes(z)));
+for (const c of [...cat.cadenas, ...cat.figuras]) t(`${c.id}: sabe qué zonas preparar`, mov.prepara[c.id]?.length > 0 && mov.prepara[c.id].every(z => mov.movimientos.some(m => m.zonas.includes(z))));
+for (const tipo of Object.keys(L.TIPOS)) for (const id of [null, ...cat.figuras.map(f => f.id)]) {
+  const se = L.sesionDeTipo(cat, L.elegirFigura(cat, est, id), tipo), ca = L.calentamiento(cat, se), n = `calentamiento ${tipo} + ${id || "sin figura"}`;
+  const pide = new Set(se.ejercicios.flatMap(e => mov.prepara[e.cadena]));
+  t(`${n}: de 3 a 5 min`, ca.segundos >= 180 && ca.segundos <= 300 && ca.segundos === ca.movimientos.reduce((a, m) => a + m.dura, 0), ca.segundos);
+  t(`${n}: prepara todas las zonas`, [...pide].every(z => ca.movimientos.some(m => m.zonas.includes(z))), ca.movimientos.map(m => m.id).join());
+  t(`${n}: nada que no haga falta`, ca.movimientos.every(m => m.id === mov.general || m.zonas.some(z => pide.has(z))));
+}
+
 /* --- Descanso --- */
 t("descanso: cadenas de 1 a 3 min", L.descansoDe(cat, "tiron_v", 0) === 60 && L.descansoDe(cat, "tiron_v", 12) === 180);
 t("descanso: figuras de 1,5 a 3 min", L.descansoDe(cat, "planche", 0) === 90 && L.descansoDe(cat, "planche", 5) === 180);
@@ -209,14 +235,15 @@ t("la sesión usa ese descanso", L.ejercicio(cat, est, "tiron_v").descanso === L
 /* --- Datos guardados: versiones anteriores y catálogo que crece --- */
 const v1 = JSON.parse(JSON.stringify({ ...est, version: 1, cadenas: { ...est.cadenas, front_lever: alto("front_lever", 2) }, figura: "front_lever",
   aviso: { tipo: "pausa", texto: "x", antes: { tiron_v: alto("tiron_v", 4) } } }));
+delete v1.cadenas.bisagra;   // entonces no existía
 const nuevo = structuredClone(cat);   // catálogo futuro: un paso nuevo delante y una cadena más
 nuevo.cadenas.find(c => c.id === "tiron_v").pasos.splice(2, 0, { ...cat.cadenas[0].pasos[0], id: "nuevo" });
-nuevo.cadenas.push({ ...cat.cadenas[0], id: "bisagra" });
+nuevo.cadenas.push({ ...cat.cadenas[0], id: "futura" });
 let ab = E.abrirEstado(cat, v1);
 t("v1 se abre igual", Object.entries(v1.cadenas).every(([id, x]) => JSON.stringify(ab.cadenas[id]) === JSON.stringify(x)) && ab.version === 2);
 ab = E.abrirEstado(nuevo, v1);
 t("v1 con un paso nuevo delante: mismo ejercicio", L.paso(nuevo, "tiron_v", ab.cadenas.tiron_v.paso).id === "supinas" && ab.aviso.antes.tiron_v.paso === 5);
-t("cadena nueva: empieza en su primer paso con prueba", ab.cadenas.bisagra.paso === 0 && ab.cadenas.bisagra.calibrar);
+t("cadena nueva: empieza en su primer paso con prueba", ["bisagra", "futura"].every(id => ab.cadenas[id].paso === 0 && ab.cadenas[id].calibrar));
 t("y el plan funciona", !!L.planDeHoy(nuevo, ab, lunes).sesion);
 const v2 = JSON.parse(JSON.stringify(E.sellarEstado(cat, E.abrirEstado(cat, v1))));
 t("v2 con un paso nuevo delante: mismo ejercicio", E.abrirEstado(nuevo, v2).cadenas.tiron_v.paso === 5 && v2.cadenas.tiron_v.pasoId === "supinas");
@@ -233,7 +260,8 @@ const copia = JSON.parse(JSON.stringify({ app: "dominada", formato: 1, estado: v
 const lee = (cambiar = () => {}, catalogo = cat) => { const d = structuredClone(copia); cambiar(d, d.estado); try { return E.leerCopia(catalogo, d); } catch (err) { return err.message; } };
 t("copia antigua: se acepta y se pone al día", lee().estado?.version === 2 && lee().estado.cadenas.tiron_v.pasoId === "supinas" && lee().sesiones.length === 1, JSON.stringify(lee()).slice(0, 200));
 t("copia nueva: ida y vuelta", JSON.stringify(E.leerCopia(cat, { ...copia, ...lee() })) === JSON.stringify(lee()));
-t("copia antigua con catálogo nuevo", lee(undefined, nuevo).estado?.cadenas.tiron_v.paso === 5 && !!lee(undefined, nuevo).estado.cadenas.bisagra);
+t("copia antigua con catálogo nuevo", lee(undefined, nuevo).estado?.cadenas.tiron_v.paso === 5 && !!lee(undefined, nuevo).estado.cadenas.futura);
+t("copia de antes de la cadena de isquios: se acepta y la añade", !copia.estado.cadenas.bisagra && lee().estado?.cadenas.bisagra.calibrar === true);
 t("copia sin sesiones hechas", lee(d => { d.sesiones = []; }).sesiones?.length === 0);
 const malas = {
   "vacía": d => { delete d.estado; }, "de otra app": d => { d.app = "taper"; }, "de una versión más nueva": (d, x) => { x.version = 99; },
@@ -276,10 +304,11 @@ t("al entrenar se va el aviso y la cadena vuelve a su objetivo", !trasSuave.avis
 /* --- Cambio de días --- */
 const conTurno = (n, turno) => ({ ...est, config: { ...est.config, dias: [0, 1, 2, 3, 4, 5, 6].slice(0, n) }, turno });
 const toca = e0 => { const rr = L.rotacion(e0.config.dias.length); return rr[e0.turno % rr.length]; };
-t("de 3 a 4 días: sigue tocando pierna", toca(L.cambiarDias(conTurno(3, 5), [0, 1, 3, 4])) === "pierna");
-t("de 4 a 3 días: sigue tocando empuje", toca(L.cambiarDias(conTurno(4, 5), [0, 2, 4])) === "empuje");
-t("de 3 a 2 días: de fondos/empuje a cuerpo completo", L.rotacion(2).includes(toca(L.cambiarDias(conTurno(3, 1), [0, 3]))));
-t("ordena los días y no muta", L.cambiarDias(est, [4, 0]).config.dias.join() === "0,4" && est.config.dias.length === 3);
+t("de 5 a 4 días: sigue tocando pierna", toca(L.cambiarDias(conTurno(5, 5), [0, 1, 3, 4])) === "pierna");
+t("de 4 a 5 días: sigue tocando empuje", toca(L.cambiarDias(conTurno(4, 5), [0, 1, 2, 3, 4])) === "empuje");
+t("de 5 a 3 días: de empuje a cuerpo completo", L.rotacion(3).includes(toca(L.cambiarDias(conTurno(5, 1), [0, 2, 4]))));
+t("de 3 a 2 días: sigue tocando la misma", toca(L.cambiarDias(conTurno(3, 1), [0, 3])) === "completa_b");
+t("ordena los días y no muta", L.cambiarDias(est, [4, 0]).config.dias.join() === "0,4" && est.config.dias.length === 5);
 
 /* --- Historial para la gráfica --- */
 const hh = L.historial(cat, [
@@ -291,6 +320,7 @@ t("historial: nivel comparable entre pasos", hh[0].nivel === 5 && hh[1].nivel ==
 
 /* --- Contrato --- */
 const carga = L.cargaDelDia(hecho);
+t("carga: isquios cuentan como pierna", (x => x.piernaDura && x.grupos.join() === "pierna")(L.cargaDelDia({ fecha: lunes, tipo: "completa_b", ejercicios: [{ cadena: "bisagra", series: [5], sensacion: "duro" }] })));
 t("carga: formato", carga.origen === "dominada" && carga.fecha === lunes && carga.seriesEfectivas === 3 && carga.intensidad === "dura");
 
 /* --- PWA: todo lo de la app está en el service worker --- */

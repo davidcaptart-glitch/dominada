@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "general": "marcha",
+  "zonas": {
+    "muneca": "muñecas", "codo": "codos", "hombro": "hombros", "escapula": "escápulas", "espalda": "espalda", "core": "core",
+    "cadera": "cadera", "rodilla": "rodillas", "tobillo": "tobillos", "isquios": "isquios"
+  },
+  "prepara": {
+    "tiron_v": ["escapula", "hombro", "codo"],
+    "tiron_h": ["escapula", "codo", "espalda"],
+    "empuje": ["muneca", "hombro", "escapula"],
+    "fondos": ["hombro", "codo", "escapula"],
+    "pierna": ["rodilla", "cadera", "tobillo"],
+    "bisagra": ["isquios", "cadera"],
+    "core": ["core"],
+    "muscle_up": ["hombro", "codo", "muneca", "escapula"],
+    "front_lever": ["escapula", "codo", "hombro"],
+    "back_lever": ["hombro", "codo", "escapula"],
+    "planche": ["muneca", "codo", "hombro", "escapula"],
+    "bandera": ["hombro", "escapula", "muneca", "codo"],
+    "handstand": ["muneca", "hombro", "escapula"]
+  },
+  "movimientos": [
+    { "id": "marcha", "nombre": "Marcha en el sitio", "unidad": "seg", "cantidad": 40, "dura": 45, "zonas": [],
+      "tecnica": "Sube las rodillas y mueve los brazos. Termina respirando algo más rápido, sin cansarte." },
+    { "id": "munecas_suelo", "nombre": "Balanceo sobre las muñecas", "unidad": "seg", "cantidad": 40, "dura": 45, "zonas": ["muneca"],
+      "tecnica": "A cuatro patas, manos planas. Lleva los hombros hacia delante y vuelve. A la mitad, gira los dedos hacia las rodillas y hazlo con menos peso." },
+    { "id": "giros_antebrazo", "nombre": "Giros de antebrazo", "unidad": "reps", "cantidad": 10, "dura": 35, "zonas": ["codo"],
+      "tecnica": "Brazos estirados al frente. Gira las palmas arriba y abajo, y abre y cierra las manos en cada giro." },
+    { "id": "flex_escapular", "nombre": "Flexiones de escápula", "unidad": "reps", "cantidad": 10, "dura": 30, "zonas": ["escapula"],
+      "tecnica": "En plancha o a cuatro patas, con los codos rectos. Junta las escápulas y luego empuja el suelo para separarlas." },
+    { "id": "circulos_brazos", "nombre": "Círculos de brazos", "unidad": "reps", "cantidad": 10, "dura": 40, "zonas": ["hombro"],
+      "tecnica": "Diez hacia delante y diez hacia atrás. Empieza con círculos pequeños y hazlos cada vez más grandes." },
+    { "id": "toalla", "nombre": "Pasadas con toalla", "unidad": "reps", "cantidad": 8, "dura": 35, "zonas": ["hombro", "escapula"],
+      "tecnica": "Coge una toalla con las manos muy separadas y los brazos rectos. Llévala por encima de la cabeza hacia atrás hasta donde sea cómodo, y vuelve." },
+    { "id": "gato", "nombre": "Gato y vaca", "unidad": "reps", "cantidad": 8, "dura": 35, "zonas": ["espalda"],
+      "tecnica": "A cuatro patas, redondea la espalda al soltar el aire y arquéala suave al cogerlo." },
+    { "id": "rotacion", "nombre": "Giros de espalda a cuatro patas", "unidad": "reps", "cantidad": 6, "lado": true, "dura": 45, "zonas": ["espalda", "escapula"],
+      "tecnica": "Una mano en la nuca. Lleva el codo hacia la otra mano y ábrelo hacia el techo, siguiéndolo con la mirada." },
+    { "id": "bicho_muerto", "nombre": "Bicho muerto", "unidad": "reps", "cantidad": 6, "lado": true, "dura": 40, "zonas": ["core"],
+      "tecnica": "Boca arriba, brazos y rodillas en alto. Estira un brazo y la pierna contraria sin despegar la lumbar del suelo." },
+    { "id": "sentadilla_profunda", "nombre": "Balanceo en sentadilla", "unidad": "seg", "cantidad": 30, "dura": 40, "zonas": ["cadera", "tobillo", "rodilla"],
+      "tecnica": "Baja a una sentadilla cómoda, agarrándote si hace falta. Pasa el peso de un pie a otro con los talones apoyados." },
+    { "id": "medias_sentadillas", "nombre": "Medias sentadillas lentas", "unidad": "reps", "cantidad": 10, "dura": 30, "zonas": ["rodilla"],
+      "tecnica": "Baja hasta la mitad en 2 segundos y sube. Rodillas en la dirección de los pies." },
+    { "id": "rodilla_pared", "nombre": "Rodilla a la pared", "unidad": "reps", "cantidad": 8, "lado": true, "dura": 45, "zonas": ["tobillo"],
+      "tecnica": "Con un pie cerca de la pared, lleva la rodilla hasta tocarla sin levantar el talón." },
+    { "id": "balanceo_pierna", "nombre": "Balanceos de pierna", "unidad": "reps", "cantidad": 10, "lado": true, "dura": 45, "zonas": ["isquios", "cadera"],
+      "tecnica": "Con una mano en la pared, balancea la pierna adelante y atrás. Empieza corto y no fuerces arriba." },
+    { "id": "buenos_dias", "nombre": "Bisagra sin peso", "unidad": "reps", "cantidad": 10, "dura": 30, "zonas": ["isquios", "espalda"],
+      "tecnica": "Manos en la cadera y rodillas algo dobladas. Lleva la cadera atrás con la espalda recta y vuelve." }
+  ]
+}

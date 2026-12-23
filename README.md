@@ -13,17 +13,21 @@ seguridad** de vez en cuando).
 | `js/logica.js` | El cerebro: variantes según el equipo, sesión de hoy, rotación y regulador. Sin pantalla, se prueba con Node |
 | `js/estado.js` | Pone al día los datos de versiones anteriores y comprueba las copias antes de restaurarlas |
 | `js/db.js` | Guardado en el móvil (IndexedDB) y copia de seguridad |
-| `data/catalogo.json` | Las 6 cadenas, cada paso con su rango para subir, su técnica y sus variantes por equipo |
+| `data/catalogo.json` | Las 7 cadenas, cada paso con su rango para subir, su técnica y sus variantes por equipo |
 | `data/figuras.json` | Las 6 figuras: sus pasos, qué pide cada uno de las cadenas (`pide`), qué cadenas la construyen y el equipo opcional |
+| `data/movilidad.json` | El calentamiento: movimientos, zonas que preparan y qué zonas pide cada cadena y figura |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Para instalarla y usarla sin conexión |
 | `docs/contrato.md` | Qué datos compartirá con Plato, Zancada y Objetivo |
 | `tests/run.js` | Las pruebas |
 
 ## Cómo decide
 
-- **Sesión de hoy.** Según cuántos días entrenas: 1–2 días, cuerpo completo A/B; 3 o más, tirón,
-  empuje y pierna; con 4 se añade tirón y empuje. La rotación avanza solo cuando terminas una sesión:
+- **Sesión de hoy.** Según cuántos días entrenas: de 1 a 3 días, cuerpo completo A/B; 5 o más, tirón,
+  empuje y pierna; con 4 se añade tirón y empuje. Con 3 días salen 9 series semanales de tirón, empuje,
+  pierna y core. La rotación avanza solo cuando terminas una sesión:
   si pierdes un día o una semana, retomas la que tocaba, sin acumular.
+- **Calentamiento.** De 3 a 5 minutos, opcional, con las zonas que pide la sesión (y la figura, si toca).
+  Se puede quitar ese día o siempre, en Ajustes. No cuenta para la progresión.
 - **Prueba de nivel.** La primera vez que entrenas una cadena (o si cambias su nivel en Ajustes), haces
   una serie al máximo. Si te sobra, en la misma sesión puedes probar el paso siguiente.
 - **Regulador.** Cada paso tiene un rango, por ejemplo supinas de 3 a 10 reps.
@@ -75,7 +79,7 @@ Una copia se comprueba entera antes de restaurarla y se guarda de una vez; si al
 
 ## Fases
 
-1. **Entrenar hoy** (hecha): configuración, prueba de nivel, 6 cadenas, sesión de hoy, regulador,
+1. **Entrenar hoy** (hecha): configuración, prueba de nivel, las cadenas, sesión de hoy, regulador,
    funcionamiento sin conexión y copia de seguridad.
 2. **Árbol y figuras** (hecha): árbol visual, muscle-up, front lever, back lever, planche, bandera y
    handstand, con lo que te falta, bloque de figura en la sesión y equipo opcional.

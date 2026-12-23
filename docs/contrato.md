@@ -81,6 +81,8 @@ más. El formato no cambia.
 **Uso previsto en el regulador (fase 4):**
 - Si hoy o mañana hay carrera con `cargaPierna: alta`, la sesión de pierna se cambia por la
   siguiente de la rotación sin pierna, y pierna pasa al siguiente día libre.
+- Con 1 a 3 días todas las sesiones son de cuerpo completo: en ese caso se quitan de la sesión `pierna` e `isquios`
+  (cadena `bisagra`) en vez de cambiarla.
 - Si ayer hubo carrera `dura`, la sesión de hoy no incluye pruebas de nivel de pierna.
 - Nunca se salta un entreno por esto: solo se reordena.
 

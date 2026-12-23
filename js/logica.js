@@ -37,16 +37,16 @@ export function variante(p, equipo) {
 export const TIPOS = {
   tiron:        { nombre: "Tirón",              cadenas: ["tiron_v", "tiron_h", "core"] },
   empuje:       { nombre: "Empuje",             cadenas: ["empuje", "fondos"] },
-  pierna:       { nombre: "Pierna y core",      cadenas: ["pierna", "core"] },
+  pierna:       { nombre: "Pierna y core",      cadenas: ["pierna", "bisagra", "core"] },
   tiron_empuje: { nombre: "Tirón y empuje",     cadenas: ["tiron_v", "empuje"] },
   completa_a:   { nombre: "Cuerpo completo A",  cadenas: ["tiron_v", "empuje", "pierna", "core"] },
-  completa_b:   { nombre: "Cuerpo completo B",  cadenas: ["tiron_h", "fondos", "pierna", "core"] }
+  completa_b:   { nombre: "Cuerpo completo B",  cadenas: ["tiron_h", "fondos", "bisagra", "core"] }
 };
 
 /** El orden de sesiones según cuántos días entrenas. Se avanza solo al terminar una sesión,
     así que un día perdido no rompe nada: la próxima vez toca la que quedó pendiente. */
 export function rotacion(nDias) {
-  if (nDias <= 2) return ["completa_a", "completa_b"];
+  if (nDias <= 3) return ["completa_a", "completa_b"];
   if (nDias === 4) return ["tiron", "empuje", "pierna", "tiron_empuje"];
   return ["tiron", "empuje", "pierna"];
 }
@@ -159,6 +159,33 @@ export function sesionDeTipo(cat, estado, tipo) {
   // La figura va primero: pide técnica y hay que hacerla descansado
   const conFigura = estado.figura && figura(cat, estado.figura)?.tipos.includes(tipo) ? [estado.figura] : [];
   return { tipo, nombre: TIPOS[tipo].nombre, ejercicios: [...conFigura, ...TIPOS[tipo].cadenas].map(id => ejercicio(cat, estado, id)) };
+}
+
+/* ---------- Calentamiento ---------- */
+export const CALENTAR_MIN = 180, CALENTAR_MAX = 300;   // segundos
+
+/**
+ * Calentamiento para una sesión: { segundos, zonas: [nombres], movimientos: [...] }, o null si no hay catálogo.
+ * Empieza por el general y va eligiendo el movimiento que prepara más zonas de las que aún faltan. Las de la figura
+ * pesan el doble. No forma parte de la progresión: es opcional y no cambia el plan.
+ */
+export function calentamiento(cat, sesion) {
+  const m = cat.movilidad;
+  if (!m) return null;
+  const peso = {};
+  for (const e of sesion.ejercicios) for (const z of m.prepara[e.cadena] || []) peso[z] = (peso[z] || 0) + (figura(cat, e.cadena) ? 2 : 1);
+  const elegidos = [m.movimientos.find(x => x.id === m.general)], faltan = new Set(Object.keys(peso));
+  let segundos = elegidos[0].dura;
+  for (;;) {
+    const quedan = m.movimientos.filter(x => !elegidos.includes(x) && segundos + x.dura <= CALENTAR_MAX);
+    const valor = x => x.zonas.reduce((a, z) => a + (!faltan.size || faltan.has(z) ? peso[z] || 0 : 0), 0);
+    const mejor = quedan.reduce((a, x) => (valor(x) > (a ? valor(a) : 0) ? x : a), null);
+    if (!mejor || (!faltan.size && segundos >= CALENTAR_MIN)) break;
+    elegidos.push(mejor); segundos += mejor.dura;
+    mejor.zonas.forEach(z => faltan.delete(z));
+  }
+  const movimientos = m.movimientos.filter(x => elegidos.includes(x));   // en el orden del catálogo: de brazos a piernas
+  return { segundos, movimientos, zonas: Object.keys(m.zonas).filter(z => peso[z]).map(z => m.zonas[z]) };
 }
 
 /** Lo que toca hoy: entrenar (y qué) o descansar (y cuándo es la próxima). */
@@ -387,7 +414,7 @@ export function historial(cat, sesiones, cadenaId) {
 
 /* ---------- Contrato de datos (ver docs/contrato.md) ---------- */
 const GRUPOS = { tiron_v: ["espalda", "biceps"], tiron_h: ["espalda", "biceps"], empuje: ["pecho", "triceps", "hombro"],
-                 fondos: ["triceps", "pecho", "hombro"], pierna: ["pierna"], core: ["core"],
+                 fondos: ["triceps", "pecho", "hombro"], pierna: ["pierna"], bisagra: ["pierna"], core: ["core"],
                  muscle_up: ["espalda", "biceps", "triceps", "pecho"], front_lever: ["espalda", "core"], back_lever: ["espalda", "hombro", "core"],
                  planche: ["hombro", "pecho", "core"], bandera: ["espalda", "hombro", "core"], handstand: ["hombro", "core"] };
 
@@ -406,6 +433,6 @@ export function cargaDelDia(sesion) {
     grupos: [...new Set(hechos.flatMap(e => GRUPOS[e.cadena] || []))],
     seriesEfectivas,
     intensidad: duros * 2 >= hechos.length && hechos.length ? "dura" : suave ? "suave" : "media",
-    piernaDura: hechos.some(e => e.cadena === "pierna" && (e.sensacion === "duro" || e.modo === "prueba"))
+    piernaDura: hechos.some(e => ["pierna", "bisagra"].includes(e.cadena) && (e.sensacion === "duro" || e.modo === "prueba"))
   };
 }
