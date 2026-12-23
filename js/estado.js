@@ -92,12 +92,14 @@ function cadenaValida(cat, id, s) {
     (s.sesiones === undefined || esEntero(s.sesiones)) && (s.subio === undefined || esFecha(s.subio));
 }
 
+const camaraValida = c => esObjeto(c) && esEntero(c.buenas) && esEntero(c.cortas) && esObjeto(c.avisos) && Object.values(c.avisos).every(n => esEntero(n));
+
 function sesionValida(cat, s) {
   return esObjeto(s) && typeof s.id === "string" && !!s.id && esFecha(s.fecha) && Array.isArray(s.ejercicios) &&
     (s.minutos === undefined || esNumero(s.minutos)) &&
     (s.cambios === undefined || (Array.isArray(s.cambios) && s.cambios.every(c => esObjeto(c) && /^\w+$/.test(c.tipo)))) &&
     s.ejercicios.every(e => esObjeto(e) && !!L.cadena(cat, e.cadena) && posicion(cat, e.cadena, e) >= 0 &&
-      Array.isArray(e.series) && e.series.every(esNumero) && (e.previstas === undefined || esEntero(e.previstas, 1, 9)));
+      Array.isArray(e.series) && e.series.every(esNumero) && (e.camara === undefined || (Array.isArray(e.camara) && e.camara.every(camaraValida))) && (e.previstas === undefined || esEntero(e.previstas, 1, 9)));
 }
 
 /**
@@ -116,7 +118,7 @@ export function leerCopia(cat, datos) {
       !Array.isArray(c.dias) || !c.dias.length || new Set(c.dias).size !== c.dias.length || !c.dias.every(d => esEntero(d, 0, 6)) ||
       (c.minutos !== undefined && !L.TIEMPOS.includes(c.minutos)))
     throw danada("configuración");
-  if (!esEntero(e.turno)) throw danada("turno de las sesiones");
+  if (!esEntero(e.turno) || (e.adelantada != null && !esEntero(e.adelantada))) throw danada("turno de las sesiones");
 
   if (!esObjeto(e.cadenas)) throw danada("niveles");
   // Las cadenas de siempre tienen que estar. Las que se añadan después pueden faltar en una copia antigua.

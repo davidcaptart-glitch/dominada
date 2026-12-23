@@ -46,6 +46,9 @@ export const TIPOS = {
   completa_b:   { nombre: "Cuerpo completo B",  cadenas: ["tiron_h", "fondos", "bisagra", "core"] }
 };
 
+/** Cadenas que cargan las piernas: las que se aplazan si Plato avisa de una carrera dura. */
+export const PIERNA = ["pierna", "bisagra"];
+
 /** El orden de sesiones según cuántos días entrenas. Se avanza solo al terminar una sesión,
     así que un día perdido no rompe nada: la próxima vez toca la que quedó pendiente. */
 export function rotacion(nDias) {
@@ -60,7 +63,7 @@ export function cambiarDias(estado, dias) {
   const pendiente = antes[estado.turno % antes.length];
   const parecido = t => (t === pendiente ? 99 : TIPOS[t].cadenas.filter(c => TIPOS[pendiente].cadenas.includes(c)).length);
   const turno = despues.reduce((mejor, t, i) => (parecido(t) > parecido(despues[mejor]) ? i : mejor), 0);
-  return { ...estado, config: { ...estado.config, dias: [...dias].sort((a, b) => a - b) }, turno };
+  return { ...estado, config: { ...estado.config, dias: [...dias].sort((a, b) => a - b) }, turno, adelantada: null };
 }
 
 /* ---------- Estado inicial ---------- */
@@ -176,10 +179,10 @@ function ajustarTiempo(cat, estado, ejercicios) {
   return res;
 }
 
-export function sesionDeTipo(cat, estado, tipo) {
+export function sesionDeTipo(cat, estado, tipo, sinPierna = false) {
   // La figura va primero: pide técnica y hay que hacerla descansado
   const conFigura = estado.figura && figura(cat, estado.figura)?.tipos.includes(tipo) ? [estado.figura] : [];
-  return { tipo, nombre: TIPOS[tipo].nombre, ejercicios: ajustarTiempo(cat, estado, [...conFigura, ...TIPOS[tipo].cadenas].map(id => ejercicio(cat, estado, id))) };
+  return { tipo, nombre: TIPOS[tipo].nombre, ejercicios: ajustarTiempo(cat, estado, [...conFigura, ...TIPOS[tipo].cadenas.filter(id => !sinPierna || !PIERNA.includes(id))].map(id => ejercicio(cat, estado, id))) };
 }
 
 /* ---------- Calentamiento ---------- */
@@ -209,18 +212,27 @@ export function calentamiento(cat, sesion) {
   return { segundos, movimientos, zonas: Object.keys(m.zonas).filter(z => peso[z]).map(z => m.zonas[z]) };
 }
 
+/** ¿Toca la sesión de pierna y hoy se ha aplazado? Entonces se hace la siguiente y pierna queda pendiente. */
+export const aplazaPierna = (estado, fecha) => {
+  const rot = rotacion(estado.config.dias.length);
+  return estado.sinPierna === fecha && rot[estado.turno % rot.length] === "pierna";
+};
+/** Turno tras una sesión normal. Se salta la que ya se adelantó por aplazar pierna. */
+export const turnoSiguiente = estado => estado.turno + (estado.adelantada === estado.turno + 1 ? 2 : 1);
+
 /** Lo que toca hoy: entrenar (y qué) o descansar (y cuándo es la próxima). */
 export function planDeHoy(cat, estado, fecha) {
   const dias = estado.config.dias;
   const rot = rotacion(dias.length);
-  const tipo = rot[estado.turno % rot.length];
+  const tipo = rot[(estado.turno + (aplazaPierna(estado, fecha) ? 1 : 0)) % rot.length];
   const entrena = dias.includes(diaSemana(fecha));
   let proxima = null;
   for (let n = entrena ? 0 : 1; n <= 7 && dias.length; n++) {
     const f = sumarDias(fecha, n);
     if (dias.includes(diaSemana(f))) { proxima = f; break; }
   }
-  return { entrena, tipo, nombre: TIPOS[tipo].nombre, proxima, sesion: sesionDeTipo(cat, estado, tipo) };
+  const sesion = sesionDeTipo(cat, estado, tipo, estado.sinPierna === fecha);   // antes de ajustar el tiempo: así no recorta de más
+  return { entrena, tipo, nombre: TIPOS[tipo].nombre, proxima, sesion };
 }
 
 /* ---------- Regulador ---------- */
@@ -230,7 +242,9 @@ const fmt = (series, obj, u) => `${series} × ${unidadTxt(u, obj)}`;
 
 /**
  * Aplica el resultado de un ejercicio al estado de su cadena.
- * registro = { paso, series: [valores], sensacion: "facil"|"plan"|"duro", modo, previstas } (previstas: series normales, 3 si falta)
+ * registro = { paso, series: [valores], sensacion: "facil"|"plan"|"duro", modo, previstas, deficit } (previstas: series normales, 3 si falta)
+ * Con `deficit` (Plato avisa de que comes menos de lo que gastas) es más prudente: «Fácil» suma como «En plan»
+ * y la descarga llega una sesión antes.
  * Devuelve { cadena: estadoNuevo, cambio: { tipo, texto } | null }.
  *  - Prueba: mide el máximo y fija el objetivo (o sube / baja de paso si sobra o falta mucho).
  *  - Fácil y cumplido: +2 (o +10 s), o sube de paso si ya está arriba del rango.
@@ -284,7 +298,7 @@ export function regular(cat, cadenaId, estadoCadena, registro) {
     const facilDeVerdad = sens === "facil" && Math.min(...v) >= max;
     if ((obj >= max || facilDeVerdad) && sig) r = subirPaso(`Paso superado. Ahora: ${sig.nombre}, ${fmt(N, sig.rango[0], sig.unidad)}.`);
     else {
-      const nuevo = Math.min(max, obj + (sens === "facil" ? 2 * inc : inc));
+      const nuevo = Math.min(max, obj + (sens === "facil" && !registro.deficit ? 2 * inc : inc));
       if (nuevo === obj) r = { cadena: { ...s, fallos: 0, sinMejora: 0, mejor }, cambio: { tipo: "tope", texto: `Tope de la cadena: mantienes ${fmt(N, obj, p.unidad)}.` } };
       else r = { cadena: { ...s, objetivo: nuevo, fallos: 0, sinMejora: 0, mejor },
                  cambio: { tipo: sens === "facil" ? "sube" : "progresa", texto: `${sens === "facil" ? "Fácil" : "Cumplido"}: la próxima, ${fmt(N, nuevo, p.unidad)}.` } };
@@ -309,9 +323,10 @@ export function regular(cat, cadenaId, estadoCadena, registro) {
           cambio: { tipo: "baja", texto: `Bajamos a ${fmt(N, o, p.unidad)} para coger ritmo.` } };
   }
 
-  if (r.cadena.sinMejora >= SESIONES_ESTANCADO) {
+  const aguante = SESIONES_ESTANCADO - (registro.deficit ? 1 : 0);
+  if (r.cadena.sinMejora >= aguante) {
     r.cadena = { ...r.cadena, descarga: true, sinMejora: 0 };
-    r.cambio = { tipo: "descarga", texto: `${r.cambio.texto} Llevas ${SESIONES_ESTANCADO} sesiones sin avanzar: la próxima es de descarga (menos series y reps).` };
+    r.cambio = { tipo: "descarga", texto: `${r.cambio.texto} Llevas ${aguante} sesiones sin avanzar: la próxima es de descarga (menos series y reps).` };
   }
   return r;
 }
@@ -328,7 +343,7 @@ export function cerrarSesion(cat, estado, sesion) {
   const logros = { ...estado.logros };
   const esFigura = e => !!figura(cat, e.cadena);
   for (const e of [...sesion.ejercicios.filter(x => !esFigura(x)), ...sesion.ejercicios.filter(esFigura)]) {
-    let r = regular(cat, e.cadena, cadenas[e.cadena], e);
+    let r = regular(cat, e.cadena, cadenas[e.cadena], sesion.deficit ? { ...e, deficit: true } : e);
     if (r.cambio && esFigura(e)) r = regularFigura(cat, cadenas, e, r, sesion.fecha);
     cadenas[e.cadena] = r.cadena;
     if (r.cambio) cambios.push({ cadena: e.cadena, nombre: e.nombre, ...r.cambio });
@@ -338,7 +353,11 @@ export function cerrarSesion(cat, estado, sesion) {
       cambios.unshift({ cadena: e.cadena, nombre, tipo: "logro", texto: `¡Figura conseguida! Ya haces ${nombre}.` });
     }
   }
-  return { estado: { ...estado, cadenas, logros, turno: estado.turno + 1, aviso: null }, cambios };
+  // Si se aplazó pierna, sigue pendiente y la que se ha hecho hoy no se repite después
+  const aplazada = aplazaPierna(estado, sesion.fecha) && sesion.tipo !== "pierna";
+  const turnos = aplazada ? { turno: estado.turno, adelantada: estado.turno + 1 }
+    : { turno: turnoSiguiente(estado), adelantada: null };
+  return { estado: { ...estado, cadenas, logros, ...turnos, sinPierna: null, aviso: null }, cambios };
 }
 
 /**
@@ -429,7 +448,7 @@ export function historial(cat, sesiones, cadenaId) {
   return sesiones.flatMap(s => s.ejercicios.filter(e => e.cadena === cadenaId && nums(e.series).length).map(e => {
     const p = paso(cat, cadenaId, e.paso), mejor = Math.max(...nums(e.series));
     return { id: s.id, fecha: s.fecha, paso: e.paso, nombre: e.nombre, unidad: p.unidad, series: nums(e.series), mejor,
-             modo: e.modo, sensacion: e.sensacion, nivel: e.paso + Math.min(1, mejor / p.rango[1]) };
+             modo: e.modo, sensacion: e.sensacion, camara: e.camara, nivel: e.paso + Math.min(1, mejor / p.rango[1]) };
   })).sort((a, b) => (a.fecha === b.fecha ? (a.id < b.id ? -1 : 1) : a.fecha < b.fecha ? -1 : 1));
 }
 
@@ -438,6 +457,8 @@ const GRUPOS = { tiron_v: ["espalda", "biceps"], tiron_h: ["espalda", "biceps"],
                  fondos: ["triceps", "pecho", "hombro"], pierna: ["pierna"], bisagra: ["pierna"], core: ["core"],
                  muscle_up: ["espalda", "biceps", "triceps", "pecho"], front_lever: ["espalda", "core"], back_lever: ["espalda", "hombro", "core"],
                  planche: ["hombro", "pecho", "core"], bandera: ["espalda", "hombro", "core"], handstand: ["hombro", "core"] };
+
+export const gruposDe = cadenas => [...new Set(cadenas.flatMap(c => GRUPOS[c] || []))];
 
 /** Resumen de carga de una sesión registrada, en el formato dominada.carga.v1 */
 export function cargaDelDia(sesion) {
@@ -451,9 +472,9 @@ export function cargaDelDia(sesion) {
     tipo: "fuerza",
     sesion: sesion.tipo,
     estado: "realizada",
-    grupos: [...new Set(hechos.flatMap(e => GRUPOS[e.cadena] || []))],
+    grupos: gruposDe(hechos.map(e => e.cadena)),
     seriesEfectivas,
     intensidad: duros * 2 >= hechos.length && hechos.length ? "dura" : suave ? "suave" : "media",
-    piernaDura: hechos.some(e => ["pierna", "bisagra"].includes(e.cadena) && (e.sensacion === "duro" || e.modo === "prueba"))
+    piernaDura: hechos.some(e => PIERNA.includes(e.cadena) && (e.sensacion === "duro" || e.modo === "prueba"))
   };
 }

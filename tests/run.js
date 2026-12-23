@@ -5,6 +5,11 @@ import { dirname, join } from "node:path";
 import * as L from "../js/logica.js";
 import * as E from "../js/estado.js";
 import * as P from "../js/plazos.js";
+import * as Suite from "../js/suite.js";
+import * as Pose from "../js/pose.js";
+import * as Guion from "../js/guion.js";
+import { frontalAmplia } from "../js/camara.js";
+import * as Dibujo from "../js/dibujo.js";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const leer = f => JSON.parse(readFileSync(join(raiz, "data", f), "utf8"));
@@ -390,12 +395,161 @@ t("semana: a mitad de semana solo cuenta lo que queda", P.prepararSemana(cat, co
 }
 const prox = P.proximasSemanas(cat, conFig, [], lun);
 t("próximas 4 semanas, de lunes a lunes", prox.map(s => s.lunes).join() === "2026-01-12,2026-01-19,2026-01-26,2026-02-02" && prox.every(s => s.hitos.length));
+/* --- Conexión con Plato --- */
+{
+  const lun = "2026-12-14", mas = n => L.sumarDias(lun, n);
+  const con = (dias, extra = {}) => ({ ...L.estadoInicial(cat, { equipo: ["barra"], dias }), ...extra });
+  const ses = (fecha, tipo, mas = {}) => ({ fecha, tipo, minutos: 45, ejercicios: L.TIPOS[tipo].cadenas.map(c => ({ cadena: c, paso: 0, nombre: c, modo: "normal", objetivo: 5, series: [5, 5, 5], sensacion: "plan" })), ...mas });
+  const deDia = (d, f) => d.find(x => x.fecha === f);
+
+  const est4 = con([0, 1, 3, 4]);
+  const c = Suite.carga(cat, est4, [ses(mas(-1), "tiron"), ses(mas(-40), "tiron"), ses(mas(-3), "empuje", { minutos: 600 }), ses(mas(-4), "empuje", { minutos: 1 })], lun);
+  t("suite: lo hecho lleva minutos si son creíbles", deDia(c, mas(-1)).minutos === 45 && deDia(c, mas(-1)).estado === "realizada" && !deDia(c, mas(-3)).minutos && !deDia(c, mas(-4)).minutos);
+  t("suite: no manda lo antiguo", !deDia(c, mas(-40)));
+  t("suite: previstos en el orden de la rotación", [0, 1, 3, 4, 7].map(n => deDia(c, mas(n)).sesion).join() === "tiron,empuje,pierna,tiron_empuje,tiron");
+  t("suite: los días sin entreno son descanso", deDia(c, mas(2)).tipo === "descanso" && c.filter(x => x.estado === "planificada").length === 14);
+  t("suite: avisa de la pierna prevista", deDia(c, mas(3)).grupos.includes("pierna") && !deDia(c, mas(0)).grupos.includes("pierna"));
+  t("suite: con la sesión de hoy hecha, hoy no se prevé", Suite.carga(cat, est4, [ses(lun, "tiron")], lun).filter(x => x.fecha === lun).length === 1);
+  t("suite: ni peso ni notas", !/peso|nota|sensacion/.test(JSON.stringify(c)));
+
+  const semana = Suite.leerSemana({ esquema: "plato.semana.v1", datos: [{ fecha: lun, evita_pierna: true, carrera: "no", deficit: true }, { fecha: mas(1), carrera: "larga", evita_pierna: true }, null, { fecha: "x" }] });
+  t("suite: lee la semana y descarta lo raro", Object.keys(semana).length === 2 && semana[lun].deficit && Object.keys(Suite.leerSemana({ esquema: "otro", datos: [] })).length === 0 && Object.keys(Suite.leerSemana(undefined)).length === 0);
+
+  const completa = con([0, 2, 4]);
+  t("suite: propone aplazar y dice por qué", Suite.consejo(cat, completa, [ses(mas(-3), "completa_b")], semana, lun)?.texto.startsWith("Mañana tienes tirada larga"));
+  t("suite: sin pierna hoy no molesta", Suite.consejo(cat, est4, [], semana, lun) === null);
+  t("suite: no deja la pierna olvidada", Suite.consejo(cat, completa, [ses(mas(-9), "completa_b"), ses(mas(-2), "tiron")], semana, lun) === null);
+  t("suite: si dices que no, no insiste", Suite.consejo(cat, { ...completa, conPierna: lun }, [], semana, lun) === null);
+  t("suite: sin Plato, el plan es el de siempre", Suite.consejo(cat, completa, [], {}, lun) === null);
+
+  const sin = L.planDeHoy(cat, { ...completa, sinPierna: lun }, lun);
+  t("sin pierna: cuerpo completo sin pierna", sin.sesion.ejercicios.map(e => e.cadena).join() === "tiron_v,empuje,core");
+  t("sin pierna: solo vale para ese día", L.planDeHoy(cat, { ...completa, sinPierna: lun }, mas(2)).sesion.ejercicios.length === 4);
+
+  // Rotación de 4: toca pierna, se aplaza, y después salen pierna y tirón sin repetir ni perder ninguna
+  let e4 = { ...est4, turno: 2, sinPierna: lun };
+  t("sin pierna: se adelanta la siguiente", L.planDeHoy(cat, e4, lun).tipo === "tiron_empuje");
+  t("sin pierna: lo previsto cuenta el cambio", (x => deDia(x, lun).sesion === "tiron_empuje" && deDia(x, mas(1)).sesion === "pierna" && deDia(x, mas(3)).sesion === "tiron")(Suite.carga(cat, e4, [], lun)));
+  e4 = L.cerrarSesion(cat, e4, ses(lun, "tiron_empuje")).estado;
+  const orden = [];
+  for (const n of [1, 3, 4]) {
+    if (n === 1) t("sin pierna: lo previsto tras aplazar", [1, 3, 4].map(k => deDia(Suite.carga(cat, e4, [ses(lun, "tiron_empuje")], lun), mas(k)).sesion).join() === "pierna,tiron,empuje");
+    const p = L.planDeHoy(cat, e4, mas(n)); orden.push(p.tipo); e4 = L.cerrarSesion(cat, e4, ses(mas(n), p.tipo)).estado;
+  }
+  t("sin pierna: no se pierde ni se repite ninguna", orden.join() === "pierna,tiron,empuje", orden.join());
+
+  const s0 = { paso: 4, objetivo: 5, calibrar: false, fallos: 0, sinMejora: 0, descarga: false, mejor: 5 };
+  const sube = deficit => L.regular(cat, "tiron_v", s0, { paso: 4, series: [5, 5, 5], sensacion: "facil", modo: "normal", deficit }).cadena.objetivo;
+  t("déficit: fácil suma la mitad", sube(false) - 5 === 2 * (sube(true) - 5), `${sube(false)} ${sube(true)}`);
+  const estanca = deficit => L.regular(cat, "tiron_v", { ...s0, sinMejora: 1 }, { paso: 4, series: [5, 5, 5], sensacion: "duro", modo: "normal", deficit }).cadena.descarga;
+  t("déficit: la descarga llega antes", estanca(true) && !estanca(false));
+}
+
+/* --- Plato con el plan semanal --- */
+{
+  const lun = "2026-12-14", conHitos = (dias, extra = {}) => P.prepararSemana(cat, { ...medidas(inicio(dias)), ...extra }, [], lun).estado;
+  const tiene = (e, id) => e.semana.hitos.some(h => h.cadena === id);
+  const ajusta = (e, sinPierna) => P.ajustarPierna(cat, { ...e, sinPierna }, [], lun);
+  const uno = conHitos([0, 2]);   // A el lunes y B el miércoles: la sentadilla solo toca el lunes
+  t("aplazar pierna: su hito sale de la semana si ya no cabe", tiene(uno, "pierna") && !tiene(ajusta(uno, lun), "pierna") && tiene(ajusta(uno, lun), "bisagra"));
+  t("aplazar pierna: los demás hitos no cambian", (f => f(uno) === f(ajusta(uno, lun)))(e => JSON.stringify(e.semana.hitos.filter(h => h.cadena !== "pierna" && h.cadena !== "bisagra"))));
+  t("aplazar pierna: si te arrepientes, vuelve", tiene(ajusta(ajusta(uno, lun), null), "pierna"));
+  t("aplazar pierna: si toca otra vez esa semana, sigue", tiene(ajusta(conHitos([0, 2, 4]), lun), "pierna"));
+  const corta = { ...medidas(L.elegirFigura(cat, inicio([0, 2, 4], { minutos: 30, niveles: conNivel }), "front_lever")), sinPierna: lun };
+  const libres = xs => xs.filter(e => e.series === 3).length;
+  t("sin pierna y con poco tiempo: no recorta de más", libres(L.planDeHoy(cat, corta, lun).sesion.ejercicios) >= libres(L.planDeHoy(cat, { ...corta, sinPierna: null }, lun).sesion.ejercicios));
+  t("con déficit y 2 series previstas también progresa", L.cerrarSesion(cat, medidas(inicio([0, 2, 4])), { fecha: lun, tipo: "completa_a", deficit: true, ejercicios: [{ cadena: "empuje", paso: 0, nombre: "x", modo: "normal", series: [10, 10], previstas: 2, sensacion: "facil" }] }).estado.cadenas.empuje.objetivo === 11);
+}
+
+/* --- Entrenador: cámara --- */
+{
+  const todos = [...cat.cadenas, ...cat.figuras].flatMap(c => c.pasos.flatMap(p => p.variantes.map(v => ({ p, pasoId: p.id, nombre: v.nombre || p.nombre }))));
+  const con = todos.filter(x => Pose.reglaDe(x));
+  t("cámara: las reglas encajan con la unidad del paso", con.length > 40 && con.every(x => (x.p.unidad === "seg") === !!Pose.reglaDe(x).aguante));
+  t("cámara: cada fallo tiene su consejo", con.every(x => Pose.reglaDe(x).aguante || Pose.CONSEJOS[Pose.reglaDe(x).corta]));
+  t("cámara: no cuenta variantes con otro movimiento", !Pose.reglaDe({ pasoId: "supinas_asistidas", nombre: "Negativas supinas (bajar en 5 s)" }) && !Pose.reglaDe({ pasoId: "dead_hang", nombre: "Remo isométrico con toalla en la puerta" }) && !Pose.reglaDe({ pasoId: "flex_arquero", nombre: "x" }));
+
+  // Cuerpo de lado en posición de flexión, con el codo a los grados que se pidan y la cadera desplazada
+  const cuerpo = (codo, cadera = 0, vis = 1, ruido = 0) => {
+    const p = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: vis })), r = (codo + ruido) * Math.PI / 180;
+    const pon = (i, x, y) => { for (const k of [i, i + 1]) p[k] = { x, y, z: 0, visibility: vis }; };
+    pon(11, 0.3, 0.5); pon(13, 0.3, 0.6); pon(15, 0.3 + 0.1 * Math.sin(r), 0.6 - 0.1 * Math.cos(r)); pon(23, 0.55, 0.52 + cadera); pon(25, 0.75, 0.54); pon(27, 0.9, 0.56);
+    return p;
+  };
+  const rep = (abajo, n = 30) => [...Array(n)].map((_, i) => 170 - (170 - abajo) * Math.sin(i / n * Math.PI)).concat(170, 170, 170, 170);
+  const mira = (angulos, haz = a => cuerpo(a), regla = Pose.reglaDe({ pasoId: "flexiones", nombre: "Flexiones" })) => {
+    const a = Pose.crearAnalizador(regla, 1), ev = []; let ms = 0;
+    for (const x of angulos) { const p = haz(x); ev.push(...a.ver(p, p, ms)); ms += 66; }
+    return { ...a.resultado, ev, a, ms };
+  };
+  const bien = mira([...rep(80), ...rep(80), ...rep(80)]);
+  t("cámara: cuenta tres repeticiones limpias", bien.buenas === 3 && !bien.cortas && !Object.keys(bien.avisos).length, JSON.stringify(bien.avisos));
+  t("cámara: la numeración va seguida", bien.ev.map(e => e.n).join() === "1,2,3");
+  const corta = mira([...rep(125), ...rep(80)]);
+  t("cámara: una repetición corta no cuenta y dice por qué", corta.buenas === 1 && corta.cortas === 1 && corta.avisos.baja === 1);
+  let semilla = 1; const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647 - 0.5;
+  t("cámara: el temblor de los puntos no inventa repeticiones", (x => x.buenas === 5 && !x.cortas)(mira([1, 2, 3, 4, 5].flatMap(() => rep(80)), a => cuerpo(a, 0, 1, azar() * 16))));
+  t("cámara: quieto no cuenta nada", (x => !x.buenas && !x.cortas)(mira(Array(200).fill(168), a => cuerpo(a, 0, 1, azar() * 16))));
+  t("cámara: cadera hundida", mira(rep(80), a => cuerpo(a, 0.1)).avisos.hundida === 1);
+  t("cámara: cadera alta", mira(rep(80), a => cuerpo(a, -0.1)).avisos.alta === 1);
+  t("cámara: demasiado rápida", mira(rep(70, 10)).avisos.despacio === 1);
+  const media = [...rep(80).slice(0, 25), ...rep(80).slice(5)];
+  t("cámara: sin estirar los brazos cuenta, pero avisa", (x => x.buenas === 2 && x.avisos.estira === 1)(mira(media)), JSON.stringify(mira(media).avisos));
+  t("cámara: si no te ve, lo dice una vez y no cuenta", (x => x.ev.map(e => e.tipo).join() === "perdido" && !x.buenas)(mira([...rep(80), ...rep(80)], a => cuerpo(a, 0, 0.1))));
+  t("cámara: de pie no cuenta flexiones", !mira([...rep(80), ...rep(80)], a => cuerpo(a).map(p => ({ ...p, x: p.y, y: p.x }))).buenas);
+  t("cámara: sabe cuándo has parado", bien.a.quieto(bien.ms + 9000) > 8000 && mira([170, 170]).a.quieto(60000) === 0);
+  const plancha = Pose.reglaDe({ pasoId: "plancha", nombre: "Plancha" });
+  t("plancha: avisa de la cadera sin parar el tiempo", (x => x.avisos.hundida >= 1 && !x.ev.some(e => e.tipo === "fuera"))(mira(Array(60).fill(90), a => cuerpo(a, 0.1), plancha)));
+  t("plancha: nota que te has levantado", mira([...Array(40).fill(0), ...Array(40).fill(1)], x => (x ? cuerpo(90).map(p => ({ ...p, x: p.y, y: p.x })) : cuerpo(90)), plancha).ev.some(e => e.tipo === "fuera"));
+  t("encuadre: entero", Pose.encuadre(cuerpo(170)) === "");
+  t("encuadre: dice qué falta", /los pies/.test(Pose.encuadre(cuerpo(170).map((p, i) => (i === 27 || i === 28 ? { ...p, y: 1.1 } : p)))) && /No te veo\./.test(Pose.encuadre(null)));
+  const cam = (label, kind = "videoinput") => ({ kind, label });
+  t("cámara: elige la frontal gran angular, nunca la trasera", frontalAmplia([cam("camera2 0, facing back ultra wide"), cam("Front Camera"), cam("Front Ultra Wide Camera")])?.label === "Front Ultra Wide Camera"
+    && !frontalAmplia([cam("camera2 1, facing front"), cam("Back Ultra Wide Camera"), cam("")]));
+  t("resumen de la cámara", Pose.tecnicaTxt([{ buenas: 7, cortas: 1, avisos: { baja: 1, x: 9 } }]) === "7 completas y 1 corta. Baja más, sin perder la postura." && Pose.tecnicaTxt([{ buenas: 1, cortas: 0, avisos: {} }]) === "1 completa. Buena técnica." && Pose.tecnicaTxt(undefined) === "");
+}
+
+/* --- Entrenador: guion --- */
+{
+  const b = { ejercicios: [{ valores: [8, 8] }, { valores: [5], lado: true }, { valores: [3], saltado: true }] }, [uno, dos] = b.ejercicios, s = () => { const x = Guion.siguiente(b); return x && [x.i, x.s, x.lado].join(); };
+  t("guion: empieza por la primera", s() === "0,0,0");
+  Guion.apuntar(uno, 0, 8); t("guion: sigue la serie 2", s() === "0,1,0" && Guion.siguiente(b).ultima);
+  Guion.apuntar(uno, 1, null); t("guion: sin número, se pregunta al final", uno.valores[1] === "" && Guion.sinNumero(b).length === 1);
+  t("guion: por lados, primero uno", s() === "1,0,1" && Guion.apuntar(dos, 0, 6) === false);
+  const guardado = JSON.parse(JSON.stringify(b));
+  t("guion: se puede salir entre lados", (x => x.i === 1 && x.lado === 2)(Guion.siguiente(guardado)));
+  t("guion: cuenta el lado más débil", s() === "1,0,2" && Guion.apuntar(dos, 0, 4) && dos.valores[0] === 4);
+  t("guion: no propone lo saltado y sabe terminar", s() === null);
+  Guion.apuntarCamara(uno, 0, { buenas: 8, cortas: 1, avisos: { baja: 1 } }); Guion.apuntarCamara(uno, 0, { buenas: 2, cortas: 0, avisos: { baja: 2 } });
+  t("guion: la cámara suma los dos lados", uno.camara[0].buenas === 10 && uno.camara[0].avisos.baja === 3);
+  const medio = { valores: [6, 6, 6], hechas: [true], lados: {} }, nada = { valores: [6, 6] };
+  Guion.dejar(medio); Guion.dejar(nada);
+  t("guion: dejar un ejercicio conserva lo hecho", medio.valores.join() === "6" && !medio.saltado && nada.saltado === true && Guion.siguiente({ ejercicios: [medio, nada] }) === null);
+  const copia = camara => ({ app: "dominada", formato: 1, estado: E.sellarEstado(cat, L.estadoInicial(cat, { equipo: [], dias: [0] })), sesiones: [{ id: "a", fecha: "2026-12-14", ejercicios: [{ cadena: "empuje", paso: 0, pasoId: "flex_pared", series: [8], camara }] }] });
+  t("copia: conserva lo que vio la cámara", E.leerCopia(cat, copia([uno.camara[0]])).sesiones[0].ejercicios[0].camara[0].buenas === 10);
+  t("copia: rechaza datos raros de la cámara", (() => { try { E.leerCopia(cat, copia([{ buenas: "8" }])); return false; } catch { return true; } })());
+}
+
+/* --- Figuras animadas --- */
+for (const c of [...cat.cadenas, ...cat.figuras]) for (const p of c.pasos) for (const v of p.variantes) {
+  const nombre = v.nombre || p.nombre, d = Dibujo.dibujoDe({ pasoId: p.id, nombre });
+  t(`dibujo: ${nombre}`, d ? Dibujo.DIBUJOS.includes(d) : /rusos|arrastre/i.test(nombre), String(d));
+}
+for (const d of Dibujo.DIBUJOS) {
+  const svg = Dibujo.dibujoHTML(d), ys = [...svg.matchAll(/points="([^"]+)"/g)].flatMap(m => m[1].split(" ").map(x => Number(x.split(",")[1])));
+  t(`dibujo ${d}: números válidos y dentro del cuadro`, !/NaN|undefined/.test(svg) && ys.every(y => y >= -14 && y <= 128), String(Math.max(...ys)));
+  const enMarcha = [...svg.matchAll(/values="([^"]+)" keyTimes="([^"]+)"/g)];
+  t(`dibujo ${d}: tiempos bien repartidos`, enMarcha.every(m => m[1].split(";").length === m[2].split(";").length && m[2].startsWith("0;") && m[2].endsWith(";1")));
+}
 
 /* --- PWA: todo lo de la app está en el service worker --- */
 const sw = readFileSync(join(raiz, "sw.js"), "utf8");
 const archivos = ["index.html", "manifest.webmanifest", ...readdirSync(join(raiz, "data")).map(f => "data/" + f),
   ...readdirSync(join(raiz, "js")).map(f => "js/" + f), ...readdirSync(join(raiz, "css")).map(f => "css/" + f)];
 for (const f of archivos) t(`sw.js guarda ${f}`, sw.includes(`"${f}"`));
+
+t("la página solo se conecta a su propio sitio", readFileSync(join(raiz, "index.html"), "utf8").includes(`content="connect-src 'self'"`));
+t("los archivos de la cámara están", ["LICENSE", "pose_landmarker_lite.task", "vision_bundle.mjs", "vision_wasm_internal.js", "vision_wasm_internal.wasm"].every(f => readdirSync(join(raiz, "vendor/pose")).includes(f)));
 
 const vSw = sw.match(/VERSION = "dominada-v(\d+)"/)?.[1];
 const vApp = readFileSync(join(raiz, "js/comun.js"), "utf8").match(/VERSION_APP = (\d+)/)?.[1];

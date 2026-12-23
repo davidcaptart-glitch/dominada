@@ -1,7 +1,11 @@
 /* Dominada · la sesión en curso: series, descanso, cronómetro, sonido y cierre. */
 import * as L from "./logica.js";
 import * as DB from "./db.js";
+import * as Suite from "./suite.js";
 import { A, $app, esc, uLargo, hoy, fechaLarga, objetivoTxt, guardarEstado, guardarBorrador, ir, pantalla } from "./comun.js";
+import { movimientoHTML } from "./musculos.js";
+import { tecnicaTxt } from "./pose.js";
+import { apuntar } from "./guion.js";
 import { calentar, cambiosHTML, vHoy } from "./hoy.js";
 
 export function nuevoBorrador() {
@@ -20,6 +24,7 @@ export function vSesion() {
   const b = A.borrador;
   if (!b) { setTimeout(() => ir("hoy")); return ""; }
   return `<header class="cab"><p class="fecha">${esc(fechaLarga(b.fecha))}</p><h1>${esc(b.nombre)}</h1></header>
+    <button class="btn suave" data-acc="entrenador">▶ Seguir con el entrenador</button>
     ${calentamientoHTML(b.calentamiento)}
     ${b.ejercicios.map((e, i) => ejercicioHTML(e, i)).join("")}
     <button class="btn principal" data-acc="terminar">Terminar sesión</button>
@@ -52,7 +57,7 @@ function ejercicioHTML(e, i) {
     <p class="cad">${esc(e.cadenaNombre)}${e.modo === "descarga" ? ' · <span class="chip">descarga</span>' : ""}${prueba ? ' · <span class="chip prueba">prueba</span>' : ""}</p>
     <h3>${esc(e.nombre)}</h3>
     <p class="obj">${esc(objetivoTxt(e))}${e.lado ? " por lado" : ""}</p>
-    <details><summary>Técnica</summary><p>${esc(e.tecnica)}</p>${e.nota ? `<p class="nota">${esc(e.nota)}</p>` : ""}
+    <details><summary>Cómo se hace</summary>${movimientoHTML(e)}<p>${esc(e.tecnica)}</p>${e.nota ? `<p class="nota">${esc(e.nota)}</p>` : ""}
       <button class="btn texto" data-acc="ficha" data-cadena="${e.cadena}" data-paso="${e.paso}">Errores comunes y músculos</button></details>
     ${e.saltado ? `<p class="nota">Saltado: no cuenta para el plan.</p>` : `
     ${prueba ? `<p class="nota">Una serie al máximo con buena técnica${e.lado ? " (cuenta el lado más débil)" : ""}. Para cuando se rompa la técnica.</p>` : ""}
@@ -108,10 +113,9 @@ export async function pararCrono() {
   const c = A.crono, e = A.borrador.ejercicios[c.i], n = Math.max(0, segCrono());
   A.crono = null;
   if (n > 0) {
-    const primerLado = e.lado && !e.lados?.[c.s];
-    e.valores[c.s] = e.lado && !primerLado ? Math.min(n, e.lados[c.s]) : n;   // por lados cuenta el más débil
-    if (primerLado) (e.lados ||= {})[c.s] = n;
-    else { delete e.lados?.[c.s]; return marcarHecha(e, c.s); }
+    const completa = apuntar(e, c.s, n);
+    if (!completa) e.valores[c.s] = n;   // de momento, lo del primer lado
+    else return marcarHecha(e, c.s);
   }
   await guardarBorrador(); pintarSesionParcial();
 }
@@ -170,23 +174,38 @@ export function pitar(veces = 1, tono = 880) {
     o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.2);
   }
 }
+/** Silbato de entrenador: un tono agudo que tiembla. Uno para parar, dos para empezar. */
+export function silbato(veces = 1) {
+  navigator.vibrate?.(Array(veces).fill([250, 100]).flat());
+  if (!audio || A.estado.config.sonido === false) return;
+  const dura = veces === 1 ? 0.7 : 0.25;
+  for (let k = 0; k < veces; k++) {
+    const t = audio.currentTime + k * 0.35, g = audio.createGain(), trino = audio.createOscillator(), hondo = audio.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.02); g.gain.setValueAtTime(0.22, t + dura - 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
+    trino.frequency.value = 38; hondo.gain.value = 160; trino.connect(hondo);
+    for (const f of [2350, 2820]) { const o = audio.createOscillator(); o.type = "triangle"; o.frequency.value = f; hondo.connect(o.frequency); o.connect(g); o.start(t); o.stop(t + dura); }
+    g.connect(audio.destination); trino.start(t); trino.stop(t + dura);
+  }
+}
 /* Pantalla encendida durante la sesión: con el móvil bloqueado no sonaría el aviso. */
 let bloqueo = null;
+const enSesion = () => ["#sesion", "#entrenador"].includes(location.hash);
 export async function pantallaEncendida() {
   if (bloqueo || !navigator.wakeLock || document.visibilityState !== "visible") return;
   try {
     bloqueo = await navigator.wakeLock.request("screen");
     bloqueo.addEventListener("release", () => { bloqueo = null; });
-    if (location.hash !== "#sesion") soltarPantalla();
+    if (!enSesion()) soltarPantalla();
   } catch { bloqueo = null; }
 }
 export function soltarPantalla() { bloqueo?.release().catch(() => {}); }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || !A.estado) return;
-  if (location.hash === "#sesion") pantallaEncendida();
-  else if (["", "#hoy"].includes(location.hash)) pantalla.pintar();   // puede haber cambiado el día
+  if (enSesion()) pantallaEncendida();
+  else if (["", "#hoy"].includes(location.hash)) Suite.semana().then(s => { A.plato = s; pantalla.pintar(); });   // puede haber cambiado el día o la semana de Plato
 });
 export function pintarSesionParcial() {
+  if (location.hash === "#entrenador") return pantalla.guia();
   const y = window.scrollY;
   $app.innerHTML = vSesion();
   window.scrollTo(0, y);
@@ -206,11 +225,13 @@ export async function terminar() {
       if (valores[0] < Math.ceil(p.rango[0] / 2)) { const ant = e.pruebas[e.pruebas.length - 1]; paso = ant.paso; valores = [ant.valor]; }
     }
     return { cadena: e.cadena, paso, pasoId: L.paso(A.cat, e.cadena, paso).id, nombre: e.nombre, unidad: e.unidad,
-             modo: e.modo, objetivo: e.objetivo, series: valores, previstas: e.previstas, sensacion: e.sensacion || "plan", pruebas: e.pruebas };
+             modo: e.modo, objetivo: e.objetivo, series: valores, previstas: e.previstas, sensacion: e.sensacion || "plan", pruebas: e.pruebas,
+             ...(!e.saltado && e.camara && { camara: e.camara.filter(Boolean) }) };
   });
   if (ejercicios.every(e => !e.series.length) && !confirm("No has apuntado nada. ¿Terminar igualmente?")) return;
   const sesion = { id: `${b.fecha}-${Date.now()}`, fecha: b.fecha, tipo: b.tipo, nombre: b.nombre,
                    minutos: Math.round((Date.now() - b.empezada) / 60000), ejercicios };
+  if (A.plato[b.fecha]?.deficit) sesion.deficit = true;   // con déficit se progresa con más calma
   const r = L.cerrarSesion(A.cat, A.estado, sesion);
   sesion.cambios = r.cambios;
   sesion.carga = L.cargaDelDia(sesion);
@@ -226,8 +247,9 @@ export function vResumen() {
   if (!s) return vHoy();
   const series = s.ejercicios.reduce((a, e) => a + e.series.length, 0);
   return `<header class="cab"><p class="fecha">${esc(fechaLarga(s.fecha))}</p><h1>Sesión hecha</h1>
-    <p class="sub">${esc(s.nombre)} · ${series} series${s.minutos ? ` · ${s.minutos} min` : ""}</p></header>
+    <p class="sub">${esc(s.nombre)} · ${series} ${series === 1 ? "serie" : "series"}${s.minutos ? ` · ${s.minutos} min` : ""}</p></header>
     <h2>Así queda tu plan</h2>
     ${cambiosHTML(s.cambios)}
+    ${s.ejercicios.some(e => tecnicaTxt(e.camara)) ? `<h2>Lo que ha visto la cámara</h2><ul class="hechos tarjeta">${s.ejercicios.filter(e => tecnicaTxt(e.camara)).map(e => `<li><b>${esc(e.nombre)}</b><small>${esc(tecnicaTxt(e.camara))}</small></li>`).join("")}</ul>` : ""}
     <button class="btn principal" data-acc="a-hoy">Hecho</button>`;
 }

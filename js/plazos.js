@@ -153,6 +153,18 @@ export function prepararSemana(cat, estado, sesiones, fecha) {
   return { estado: { ...estado, semana, planDesde: estado.planDesde || lunes }, cambia: true };
 }
 
+/**
+ * Al aplazar la pierna (o recuperarla), rehace solo sus hitos: los que ya no caben en la semana se quitan y el resto sigue igual.
+ * Así no queda como pendiente algo que has dejado a propósito.
+ */
+export function ajustarPierna(cat, estado, sesiones, fecha) {
+  if (!estado.semana) return estado;
+  const hechos = new Set(verSemana(cat, estado, sesiones).hitos.filter(h => h.cumplido).map(h => h.cadena));
+  const nuevos = hitosDe(simular(cat, estado, pendientes(estado, sesiones, fecha)).sesiones).filter(h => L.PIERNA.includes(h.cadena) && !hechos.has(h.cadena));
+  const hitos = [...estado.semana.hitos.filter(h => !L.PIERNA.includes(h.cadena) || hechos.has(h.cadena)), ...nuevos];
+  return { ...estado, semana: { ...estado.semana, hitos } };
+}
+
 /** La semana para enseñarla: { numero, previstas, hechas, hitos: [{ ...hito, cadenaNombre, nombre, unidad, cumplido }] } */
 export function verSemana(cat, estado, sesiones) {
   const { semana } = estado, hechas = enSemana(sesiones, semana.lunes);

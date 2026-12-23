@@ -1,6 +1,8 @@
 // Service worker de Dominada: guarda la app para usarla sin conexión.
 // Al cambiar cualquier archivo, sube VERSION aquí y VERSION_APP en js/comun.js (las pruebas lo comprueban).
-const VERSION = "dominada-v6";
+const VERSION = "dominada-v7";
+// La cámara (20 MB) se guarda aparte y solo si se usa: así no se vuelve a bajar con cada versión. Si cambia vendor/pose, sube el número.
+const CAMARA = "dominada-camara-1", ES_CAMARA = url => url.pathname.includes("/vendor/pose/");
 const SHELL = [
   "./",
   "index.html",
@@ -10,16 +12,22 @@ const SHELL = [
   "js/alta.js",
   "js/app.js",
   "js/arbol.js",
+  "js/camara.js",
   "js/comun.js",
   "js/db.js",
+  "js/dibujo.js",
+  "js/entrenador.js",
   "js/estado.js",
+  "js/guion.js",
   "js/hoy.js",
   "js/logica.js",
   "js/musculos.js",
   "js/plan.js",
   "js/plazos.js",
+  "js/pose.js",
   "js/progreso.js",
   "js/sesion.js",
+  "js/suite.js",
   "data/catalogo.json",
   "data/figuras.json",
   "data/movilidad.json",
@@ -39,7 +47,7 @@ self.addEventListener("install", e => {
 
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k.startsWith("dominada-") && k !== VERSION).map(k => caches.delete(k))))
+    .then(ks => Promise.all(ks.filter(k => k.startsWith("dominada-") && k !== VERSION && k !== CAMARA).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -55,8 +63,9 @@ self.addEventListener("fetch", e => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin || !url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
-  e.respondWith(caches.match(req, { ignoreSearch: true, cacheName: VERSION }).then(r => r || fetch(req).then(res => {
-    if (res.ok) { const copia = res.clone(); caches.open(VERSION).then(c => c.put(req, copia)); }
+  const cacheName = ES_CAMARA(url) ? CAMARA : VERSION;
+  e.respondWith(caches.match(req, { ignoreSearch: true, cacheName }).then(r => r || fetch(req).then(res => {
+    if (res.ok) { const copia = res.clone(); caches.open(cacheName).then(c => c.put(req, copia)); }
     return res;
   }).catch(() => req.mode === "navigate" ? caches.match("index.html", { cacheName: VERSION }) : Response.error())));
 });

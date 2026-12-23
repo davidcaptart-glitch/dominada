@@ -1,5 +1,6 @@
 /* Dominada · pantalla Hoy. */
 import * as L from "./logica.js";
+import * as Suite from "./suite.js";
 import { semanaHTML } from "./plan.js";
 import { A, esc, hoy, cuando, enLista, fechaLarga, objetivoTxt } from "./comun.js";
 
@@ -12,7 +13,8 @@ export function vHoy() {
   if (A.borrador) {
     html += `<h1>Sesión a medias</h1></header>
       <div class="tarjeta"><p>Tienes <b>${esc(A.borrador.nombre)}</b> sin terminar.</p>
-      <button class="btn principal" data-acc="seguir">Seguir la sesión</button>
+      <button class="btn principal" data-acc="entrenador">▶ Seguir con el entrenador</button>
+      <button class="btn" data-acc="seguir">Seguir con la lista</button>
       <button class="btn texto" data-acc="descartar">Descartarla</button></div>`;
     return html;
   }
@@ -30,13 +32,15 @@ export function vHoy() {
       ${avisoPlanHTML()}
       ${semanaHTML()}
       ${sesionPrevia(plan.sesion)}
-      <button class="btn" data-acc="empezar">Entrenar hoy igualmente</button>`;
+      <button class="btn" data-acc="empezar-guia">Entrenar hoy igualmente</button>`;
     return html;
   }
   html += `<h1>${esc(plan.nombre)}</h1><p class="sub">${L.minutosDe(plan.sesion.ejercicios)} min aprox.</p></header>
     ${avisoPlanHTML()}
+    ${consejoHTML(f)}
     ${sesionPrevia(plan.sesion)}
-    <button class="btn principal" data-acc="empezar">Empezar</button>
+    <button class="btn principal" data-acc="empezar-guia">▶ Empezar con entrenador</button>
+    <button class="btn" data-acc="empezar">Ir a mi aire con la lista</button>
     ${semanaHTML()}
     ${A.estado.figura ? "" : `<p class="nota centro"><a href="#arbol">Elige una figura</a> y la entrenarás dentro de tus sesiones.</p>`}`;
   return html;
@@ -45,6 +49,14 @@ function avisoPlanHTML() {
   const a = A.estado.aviso;
   return a ? `<div class="ajuste" role="status"><b>${a.tipo === "semana_mala" ? "Semana dura" : "Qué bien que vuelvas"}</b><p>${esc(a.texto)}</p>
     <button class="btn texto" data-acc="deshacer-ajuste">Prefiero el plan normal</button></div>` : "";
+}
+/** Plato avisa de que hoy o mañana hay carrera dura. */
+function consejoHTML(f) {
+  const c = Suite.consejo(A.cat, A.estado, A.sesiones, A.plato, f);
+  if (!c) return "";
+  return `<div class="ajuste" role="status"><b>${c.tipo === "propone" ? "Aviso de Plato" : "Pierna aplazada"}</b><p>${esc(c.texto)}</p>
+    ${c.tipo === "propone" ? `<button class="btn" data-acc="sin-pierna">Hoy sin pierna</button>` : ""}
+    <button class="btn texto" data-acc="con-pierna">Hacer pierna igual</button></div>`;
 }
 function proximaTras(f) {
   for (let n = 1; n <= 7; n++) { const d = L.sumarDias(f, n); if (A.estado.config.dias.includes(L.diaSemana(d))) return d; }

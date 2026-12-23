@@ -3,9 +3,9 @@ import * as L from "./logica.js";
 import * as DB from "./db.js";
 import * as E from "./estado.js";
 
-export const VERSION_APP = 6;   // súbela junto a VERSION en sw.js en cada cambio
+export const VERSION_APP = 7;   // súbela junto a VERSION en sw.js en cada cambio
 export const $app = document.getElementById("app");
-export const A = { cat: null, estado: null, sesiones: [], borrador: null, alta: null, resumen: null, crono: null };
+export const A = { cat: null, estado: null, sesiones: [], borrador: null, alta: null, resumen: null, crono: null, plato: {} };   // plato: lo que dice Plato de cada día
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const u = (unidad, n) => (unidad === "seg" ? `${n} s` : `${n}`);
 export const uLargo = (unidad) => (unidad === "seg" ? "segundos" : "reps");
@@ -35,5 +35,5 @@ export function aviso(texto) {
   setTimeout(() => t.remove(), Math.max(2600, texto.length * 60));   // los largos, más tiempo para leerlos
 }
 /** app.js pone aquí la función que dibuja la pantalla: así las pantallas no dependen de app.js. */
-export const pantalla = { pintar() {} };
+export const pantalla = { pintar() {}, guia() {} };   // guia: la del entrenador, en entrenador.js
 export const ir = ruta => { if (location.hash !== "#" + ruta) location.hash = ruta; else pantalla.pintar(); };

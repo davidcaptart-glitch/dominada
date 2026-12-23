@@ -14,6 +14,12 @@ seguridad** de vez en cuando).
 | `js/musculos.js`, `js/comun.js` | Silueta y ficha de ejercicio; textos, fechas y datos que comparten las pantallas |
 | `js/logica.js` | El cerebro: variantes según el equipo, sesión de hoy, rotación y regulador. Sin pantalla, se prueba con Node |
 | `js/plazos.js` | El plan a medio plazo: músculos por semana, plazos, etapas de una figura e hitos semanales. También se prueba con Node |
+| `js/entrenador.js` | El entrenador: lleva la sesión con voz, silbato, cuenta y descansos |
+| `js/guion.js` | Qué serie toca y cómo se apunta. Sin DOM |
+| `js/dibujo.js` | Figura animada de cada ejercicio, hecha con ángulos del cuerpo. Sin DOM |
+| `js/pose.js` | Reglas de cada ejercicio para contar y corregir a partir de los puntos del cuerpo. Sin DOM |
+| `js/camara.js`, `vendor/pose/` | La cámara y MediaPipe Pose (Apache 2.0). 20 MB que solo se bajan al usar la cámara |
+| `js/suite.js` | La conexión con Plato: le cuenta los entrenos y lee de él la semana (`docs/contrato.md`) |
 | `js/estado.js` | Pone al día los datos de versiones anteriores y comprueba las copias antes de restaurarlas |
 | `js/db.js` | Guardado en el móvil (IndexedDB) y copia de seguridad |
 | `data/catalogo.json` | Las 7 cadenas, cada paso con su rango para subir, su técnica, errores comunes, músculos, plazo estimado (`semanas`) y variantes por equipo |
@@ -40,6 +46,13 @@ seguridad** de vez en cuando).
 - **Tiempo por sesión.** Si no cabe en 30 o 45 minutos, algunos ejercicios pasan a 2 series, empezando por los que
   menos ayudan a tu figura. No se quita ninguno, así que alguna sesión puede pasarse un poco.
 - **Mapa muscular.** Series de los últimos 7 días: enteras para el músculo principal y medias para los que ayudan.
+- **Entrenador.** Dice el ejercicio, silba dos veces para empezar y una para descansar, y pasa solo a lo siguiente. Con la
+  cámara cuenta las repeticiones completas, no cuenta las cortas y corrige. Si no sabe mirar un ejercicio, marca el ritmo.
+  Usa la frontal con el mayor ángulo que ofrezca el móvil, enseña la imagen sin recortar y avisa si no se te ve entero.
+  Cada regla está en `REGLAS` de `js/pose.js`. El vídeo no se graba ni sale del móvil: `index.html` impide conectarse a otros
+  sitios, y eso bloquea también el registro de uso que MediaPipe envía a Google. No quites esa línea.
+- **Plato.** Si lo usas en el mismo navegador, avisa de carreras duras y puedes aplazar la pierna ese día; sus hitos se
+  reajustan. Con déficit de calorías, «Fácil» suma la mitad y la descarga llega antes. Sin Plato, todo funciona igual.
 - **Calentamiento.** De 3 a 5 minutos, opcional, con las zonas que pide la sesión (y la figura, si toca).
   Se puede quitar ese día o siempre, en Ajustes. No cuenta para la progresión.
 - **Prueba de nivel.** La primera vez que entrenas una cadena (o si cambias su nivel en Ajustes), haces
@@ -101,6 +114,7 @@ Una copia se comprueba entera antes de restaurarla y se guarda de una vez; si al
    historial por cadena, y temporizador de descanso y de aguante.
 4. **Plan personal** (hecha): objetivo al empezar, plazos y etapas, hitos semanales, tiempo por sesión, fichas con
    errores y músculos, y mapa muscular.
-5. Interconexión con Plato, Zancada y Objetivo según `docs/contrato.md`.
+5. **Conexión con Plato** (hecha), que coordina Dominada, Zancada y Táper.
+6. Resumen semanal para Objetivo, según `docs/contrato.md`.
 
 Referencias de diseño, no de código: Kalimory (cadenas) y Dredfit (regulador). No se ha usado código de ninguna.

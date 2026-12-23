@@ -24,3 +24,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+Localización del cuerpo con la cámara (vendor/pose): MediaPipe Tasks Vision 1.5.0 y modelo Pose Landmarker Lite
+https://github.com/google-ai-edge/mediapipe
+Copyright The MediaPipe Authors. Licencia Apache 2.0: el texto completo está en vendor/pose/LICENSE.
+Los archivos se usan sin cambios.

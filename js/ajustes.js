@@ -1,5 +1,6 @@
 /* Dominada · ajustes y copia de seguridad. */
 import * as DB from "./db.js";
+import * as Suite from "./suite.js";
 import { A, VERSION_APP, esc, hoy } from "./comun.js";
 import { equipoHTML, diasHTML, tiempoHTML, nivelHTML } from "./alta.js";
 
@@ -11,7 +12,9 @@ export function vAjustes() {
     <section><h2>Tiempo por sesión</h2>${tiempoHTML(c.minutos || 60)}<p class="nota">Si una sesión no cabe, algunos ejercicios pasan de 3 a 2 series. No se quita ninguno.</p></section>
     <section><h2>Objetivo</h2><p class="nota">Se elige en el <a href="#arbol">Árbol</a>. Los plazos y las etapas están en <a href="#plan">Plan</a>.</p></section>
     <section><h2>Avisos</h2><label class="opcion"><input type="checkbox" data-sonido ${c.sonido === false ? "" : "checked"}>
-      <span><b>Sonido del temporizador</b><small>Pita al acabar el descanso y al llegar al objetivo de segundos</small></span></label></section>
+      <span><b>Silbato y pitidos</b><small>Al empezar y acabar cada serie y cada descanso</small></span></label>
+      <label class="opcion"><input type="checkbox" data-voz ${c.voz === false ? "" : "checked"}>
+      <span><b>Voz del entrenador</b><small>Dice el ejercicio, cuenta contigo y te corrige si usas la cámara</small></span></label></section>
     <section><h2>Calentamiento</h2><label class="opcion"><input type="checkbox" data-calentar ${c.calentar === false ? "" : "checked"}>
       <span><b>Proponer calentamiento</b><small>De 3 a 5 minutos al empezar, según lo que toque ese día</small></span></label></section>
     <section><h2>Nivel por cadena</h2>
@@ -24,9 +27,17 @@ export function vAjustes() {
       <p class="nota" id="persist"></p>
       <button class="btn" data-acc="exportar">Descargar copia de seguridad</button>
       <label class="btn">Restaurar una copia<input type="file" accept="application/json,.json" data-acc="importar" hidden></label>
+      <p class="nota">Plato recibe tus entrenos solo si está en este mismo navegador. En otro móvil, o en iPhone con las apps instaladas, ábrele este archivo en Entrenos.</p>
+      <button class="btn" data-acc="para-plato">Descargar entrenos para Plato</button>
       <button class="btn peligro" data-acc="borrar">Borrar todo y empezar de cero</button>
     </section>
     <p class="nota centro">Dominada · versión ${VERSION_APP}</p>`;
+}
+export function paraPlato() {
+  const datos = Suite.sobre(Suite.carga(A.cat, A.estado, A.sesiones, hoy()), VERSION_APP, hoy(), new Date().toISOString());
+  const url = URL.createObjectURL(new Blob([JSON.stringify(datos)], { type: "application/json" }));
+  Object.assign(document.createElement("a"), { href: url, download: `dominada-para-plato-${hoy()}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export async function exportar() {
   const datos = await DB.copia();

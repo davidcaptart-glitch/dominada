@@ -3,16 +3,18 @@ import * as L from "./logica.js";
 import * as P from "./plazos.js";
 import * as DB from "./db.js";
 import * as E from "./estado.js";
-import { A, $app, esc, hoy, guardarEstado, guardarBorrador, aviso, ir, pantalla } from "./comun.js";
+import * as Suite from "./suite.js";
+import { A, VERSION_APP, $app, esc, hoy, guardarEstado, guardarBorrador, aviso, ir, pantalla } from "./comun.js";
 import { vAlta } from "./alta.js";
 import { vHoy } from "./hoy.js";
 import { vSesion, vResumen, nuevoBorrador, terminar, pintarSesionParcial, marcarHecha, arrancarDescanso, restante, PREPARACION, pararCrono,
          arrancarReloj, prepararAudio, pitar, pantallaEncendida, soltarPantalla } from "./sesion.js";
+import { vEntrenador, arrancar, parar, pulsar } from "./entrenador.js";
 import { vProgreso, vCadena, activarGrafica } from "./progreso.js";
 import { vArbol, vFigura } from "./arbol.js";
 import { abrirFicha, leerMusculo } from "./musculos.js";
 import { vPlan } from "./plan.js";
-import { vAjustes, exportar, estadoPersistencia } from "./ajustes.js";
+import { vAjustes, exportar, paraPlato, estadoPersistencia } from "./ajustes.js";
 
 const $nav = document.getElementById("nav");
 pantalla.pintar = pintar;
@@ -26,6 +28,7 @@ async function iniciar() {
   A.borrador = E.abrirBorrador(A.cat, await DB.leer("borrador"));
   A.sesiones = E.abrirSesiones(A.cat, await DB.sesiones()).sort((a, b) => (a.id < b.id ? 1 : -1));
   if (!A.estado) A.alta = altaNueva();
+  A.plato = await Suite.semana();
   window.addEventListener("hashchange", pintar);
   pintar();
   if ("serviceWorker" in navigator) {
@@ -36,17 +39,21 @@ async function iniciar() {
 function pintar() {
   const [ruta, param] = A.estado ? (location.hash.slice(1) || "hoy").split("/") : ["alta"];
   document.querySelector("dialog[open]")?.close();
+  parar();
   if (ruta !== "sesion") A.crono = null;
   if (ruta === "hoy" || ruta === "plan") revisarPlan();
-  if (A.estado && ruta !== "sesion") prepararSemana();
-  $nav.hidden = ruta === "alta" || ruta === "sesion";
+  if (A.estado && ruta !== "sesion" && ruta !== "entrenador") prepararSemana();
+  $nav.hidden = ["alta", "sesion", "entrenador"].includes(ruta);
   $nav.querySelectorAll("a").forEach(a => a.classList.toggle("activo", a.getAttribute("href") === "#" + ({ figura: "arbol", cadena: "progreso" }[ruta] || ruta)));
-  const vistas = { alta: vAlta, hoy: vHoy, sesion: vSesion, resumen: vResumen, plan: vPlan, arbol: vArbol, figura: vFigura, progreso: vProgreso, cadena: vCadena, ajustes: vAjustes };
+  const vistas = { alta: vAlta, hoy: vHoy, sesion: vSesion, entrenador: vEntrenador, resumen: vResumen, plan: vPlan, arbol: vArbol, figura: vFigura, progreso: vProgreso, cadena: vCadena, ajustes: vAjustes };
   $app.innerHTML = (vistas[ruta] || vHoy)(param);
   window.scrollTo(0, 0);
+  Suite.publicar(A.cat, A.estado, A.sesiones, VERSION_APP, hoy());
   if (ruta === "ajustes") estadoPersistencia();
   if (ruta === "cadena") activarGrafica();
-  if (ruta === "sesion") { arrancarReloj(); pantallaEncendida(); } else soltarPantalla();
+  if (ruta === "sesion") { arrancarReloj(); pantallaEncendida(); }
+  else if (ruta === "entrenador") { arrancar(); pantallaEncendida(); }
+  else soltarPantalla();
 }
 /** Antes de proponer la sesión, mira si vienes de una pausa o de una semana mala. */
 function revisarPlan() {
@@ -93,8 +100,15 @@ document.addEventListener("click", async ev => {
       el.parentElement.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b === el); b.setAttribute("aria-pressed", b === el); });
       return;
     }
+    case "sin-pierna": case "con-pierna":
+      A.estado = P.ajustarPierna(A.cat, { ...A.estado, sinPierna: acc === "sin-pierna" ? hoy() : null, conPierna: acc === "con-pierna" ? hoy() : null }, A.sesiones, hoy());
+      await guardarEstado(); return pintar();
     case "empezar": nuevoBorrador(); return ir("sesion");
-    case "seguir": return ir("sesion");
+    case "empezar-guia": nuevoBorrador(); return ir("entrenador");
+    case "entrenador": A.borrador.descanso = null; await guardarBorrador(); return ir("entrenador");
+    case "guia": return pulsar(el.dataset.q);
+    case "salir-guia": return ir("hoy");
+    case "seguir": case "ver-lista": return ir("sesion");
     case "descartar":
       if (!confirm("¿Descartar la sesión empezada? No se guardará nada de ella.")) return;
       A.borrador = null; await guardarBorrador(); return pintar();
@@ -114,7 +128,7 @@ document.addEventListener("click", async ev => {
       const p = L.paso(A.cat, e.cadena, e.paso + 1), sig = L.siguienteNombre(A.cat, A.estado, e.cadena, e.paso + 1);
       const v = L.variante(p, A.estado.config.equipo);
       Object.assign(e, { paso: e.paso + 1, pasoId: p.id, pasoNombre: p.nombre, nombre: v.nombre, nota: v.nota, tecnica: p.tecnica,
-        unidad: p.unidad, lado: !!p.lado, rango: p.rango, descanso: L.descansoDe(A.cat, e.cadena, e.paso + 1), valores: [""], hechas: [], lados: {},
+        unidad: p.unidad, lado: !!p.lado, rango: p.rango, descanso: L.descansoDe(A.cat, e.cadena, e.paso + 1), valores: [""], hechas: [], lados: {}, camara: [],
         siguiente: sig });
       await guardarBorrador(); return pintarSesionParcial();
     }
@@ -156,6 +170,7 @@ document.addEventListener("click", async ev => {
       aviso(!id ? "Hecho. Lo avanzado se conserva." : A.borrador ? "Elegida. Entrará en tu próxima sesión, no en la que tienes a medias." : "Elegida. Entrará en tus próximas sesiones.");
       return pintar();
     }
+    case "para-plato": return paraPlato();
     case "exportar": return exportar();
     case "borrar":
       if (!confirm("Se borrará tu configuración, tu nivel y todas tus sesiones de este móvil. No se puede deshacer. ¿Seguir?")) return;
@@ -180,6 +195,7 @@ document.addEventListener("change", async ev => {
     else A.alta.equipo = eq;
   }
   if (el.dataset.sonido !== undefined) { A.estado.config.sonido = el.checked; await guardarEstado(); if (el.checked) { prepararAudio(); pitar(2); } }
+  if (el.dataset.voz !== undefined) { A.estado.config.voz = el.checked; await guardarEstado(); }
   if (el.dataset.calentar !== undefined) { A.estado.config.calentar = el.checked; await guardarEstado(); }
   if (el.dataset.objetivo !== undefined) A.alta.figura = el.dataset.objetivo || null;
   if (el.dataset.nivel) A.alta.niveles[el.dataset.nivel] = +el.value;

@@ -1,7 +1,8 @@
 # Contrato de datos de Dominada con la suite
 
-Estado: **diseñado, no implementado** salvo `cargaDelDia()` en `js/logica.js`, que ya genera el
-mensaje que Dominada publicará. Cada sesión guardada lo lleva en su campo `carga`.
+Estado: **conectada con Plato** desde la versión 7 (`js/suite.js`). Plato coordina la suite: Dominada le
+manda sus entrenos y lee de él la semana. Con Zancada, Táper y Objetivo no habla directamente.
+El contrato común está en `docs/contrato-suite.md` de Plato; si algo difiere, manda ese.
 
 ## Principios
 
@@ -43,7 +44,8 @@ Una entrada por día con entreno, realizado o planificado:
 |---|---|---|
 | `fecha` | `YYYY-MM-DD` | Día local |
 | `origen` | `"dominada"` | |
-| `tipo` | `"fuerza"` | |
+| `tipo` | `fuerza` · `descanso` | Descanso solo en días previstos |
+| `minutos` | entero, opcional | Lo que duró, si el reloj de la sesión es creíble, o lo previsto |
 | `sesion` | `tiron` · `empuje` · `pierna` · `tiron_empuje` · `completa_a` · `completa_b` | Plantilla de la sesión |
 | `estado` | `realizada` · `planificada` | Planificada = la próxima prevista según los días configurados |
 | `grupos` | lista de `espalda`, `biceps`, `pecho`, `triceps`, `hombro`, `pierna`, `core` | Lo que se ha trabajado |
@@ -68,35 +70,17 @@ más. El formato no cambia.
 - **Zancada** evita poner series o tiradas largas el día siguiente a una sesión con `piernaDura`.
 - **Objetivo** suma sesiones y series por semana para su resumen.
 
-## 2. Lo que Dominada recibe de Zancada: `zancada.carga.v1`
+## 2. Lo que Dominada recibe de Plato: `plato.semana.v1`
 
-| Campo | Tipo | Significado |
-|---|---|---|
-| `fecha` | `YYYY-MM-DD` | |
-| `estado` | `realizada` · `planificada` | |
-| `tipo` | `rodaje` · `series` · `tirada_larga` · `competicion` · `descanso` | |
-| `intensidad` | `suave` · `media` · `dura` | |
-| `cargaPierna` | `baja` · `media` · `alta` | |
+Un elemento por día con `fecha`, `deficit`, `carrera` (`no`, `suave`, `dura`, `larga`), `evita_pierna` y `pierna_dura`.
+Plato ya ha mirado las carreras de Zancada, así que Dominada no las lee.
 
-**Uso previsto en el regulador (fase 5):**
-- Si hoy o mañana hay carrera con `cargaPierna: alta`, la sesión de pierna se cambia por la
-  siguiente de la rotación sin pierna, y pierna pasa al siguiente día libre.
-- Con 1 a 3 días todas las sesiones son de cuerpo completo: en ese caso se quitan de la sesión `pierna` e `isquios`
-  (cadena `bisagra`) en vez de cambiarla.
-- Si ayer hubo carrera `dura`, la sesión de hoy no incluye pruebas de nivel de pierna.
-- Nunca se salta un entreno por esto: solo se reordena.
+- **`evita_pierna`:** si hoy toca `pierna` o `bisagra`, se ofrece dejarla para otro día. Al aceptar, el cuerpo completo
+  se hace sin pierna. En la rotación de 4 o más días se adelanta la sesión siguiente y pierna queda pendiente.
+  No se ofrece si hace más de 8 días que no se entrena pierna. Nunca se salta un entreno por esto.
+- **`deficit`:** «Fácil» suma +1 en vez de +2 y la descarga salta a las 2 sesiones sin avanzar en vez de 3.
 
-## 3. Lo que Dominada recibe de Plato (opcional): `plato.energia.v1`
-
-| Campo | Tipo | Significado |
-|---|---|---|
-| `fecha` | `YYYY-MM-DD` | |
-| `deficit` | booleano | El usuario está en déficit calórico |
-
-**Uso previsto:** en déficit, el regulador es más prudente. «Fácil» suma +1 en vez de +2 y la
-descarga salta a las 2 sesiones sin avanzar en vez de 3.
-
-## 4. Lo que Dominada publica para Objetivo: `dominada.resumen.v1`
+## 3. Lo que Dominada publica para Objetivo: `dominada.resumen.v1`
 
 Uno por semana (lunes):
 
@@ -110,11 +94,10 @@ Uno por semana (lunes):
 | Pieza | Estado |
 |---|---|
 | `cargaDelDia()` y campo `carga` en cada sesión | Hecho (fase 1) |
-| Escribir `dominada.carga.v1` en el `buzon` de `suite` | Fase 5 |
-| Exportar o importar como archivo | Fase 5 |
-| Leer `zancada.carga.v1` y reordenar sesiones | Fase 5 |
-| Leer `plato.energia.v1` | Fase 5 |
-| `dominada.resumen.v1` | Fase 5 |
+| Escribir `dominada.carga.v1` en el `buzon` de `suite` | Hecho (versión 7) |
+| Exportar los entrenos como archivo | Hecho (versión 7) |
+| Leer `plato.semana.v1`: aplazar pierna y prudencia con déficit | Hecho (versión 7) |
+| `dominada.resumen.v1` | Fase 6 |
 
 ## Aviso sobre compartir dominio
 

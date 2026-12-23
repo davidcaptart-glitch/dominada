@@ -1,5 +1,6 @@
 /* Dominada · progreso, historial y gráfica de cada cadena. */
 import * as L from "./logica.js";
+import { tecnicaTxt } from "./pose.js";
 import { A, esc, u, SERIES_TXT, fechaLarga, fechaCorta } from "./comun.js";
 import { cambiosHTML } from "./hoy.js";
 import { mapaHTML } from "./musculos.js";
@@ -72,7 +73,7 @@ export function vCadena(id) {
   if (!c) return vProgreso();
   const todo = L.historial(A.cat, A.sesiones, id), pts = puntosDe(id);
   const filas = [...todo].reverse().slice(0, 60).map(p => `<tr><td>${esc(fechaCorta(p.fecha))}</td>
-    <td>${esc(p.nombre)}<small>Paso ${p.paso + 1}</small></td>
+    <td>${esc(p.nombre)}<small>Paso ${p.paso + 1}</small>${tecnicaTxt(p.camara) ? `<small>Cámara: ${esc(tecnicaTxt(p.camara))}</small>` : ""}</td>
     <td>${p.series.join(" · ")}${p.unidad === "seg" ? " s" : ""}<small>${p.modo === "prueba" ? "Prueba" : p.modo === "descarga" ? "Descarga" : SENS[p.sensacion] || ""}</small></td></tr>`).join("");
   return `<header class="cab"><p class="fecha"><a href="#progreso">← Progreso</a></p><h1>${esc(c.nombre)}</h1></header>
     ${pts.length ? `<div class="tarjeta">${graficaHTML(pts)}
