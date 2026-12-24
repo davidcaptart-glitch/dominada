@@ -61,6 +61,27 @@ De Pexels, con la licencia de Pexels (https://www.pexels.com/license/):
   videos/ba_lateral_estrella.mp4    https://www.pexels.com/video/5837628/
   videos/pl_rana.mp4                https://www.pexels.com/video/6799574/
   videos/gato.mp4                   https://www.pexels.com/video/7531372/
+  videos/supinas.mp4                https://www.pexels.com/video/4804757/
+  videos/remo_anillas.mp4           https://www.pexels.com/video/8435992/
+  videos/flex_rodillas.mp4          https://www.pexels.com/video/31035742/
+  videos/flex_anillas.mp4           https://www.pexels.com/video/14531992/
+  videos/flex_una_mano.mp4          https://www.pexels.com/video/4804816/
+  videos/banco_rodillas.mp4         https://www.pexels.com/video/4259087/
+  videos/apoyo_paralelas.mp4        https://www.pexels.com/video/4804773/
+  videos/apoyo_anillas.mp4          https://www.pexels.com/video/7672116/
+  videos/fondos_anillas.mp4         https://www.pexels.com/video/7672116/
+  videos/bulgara.mp4                https://www.pexels.com/video/8435998/
+  videos/puente_una.mp4             https://www.pexels.com/video/4267359/
+  videos/elev_paralelas.mp4         https://www.pexels.com/video/6455075/
+  videos/mu_anillas.mp4             https://www.pexels.com/video/7672116/
+  videos/mu_negativo_anillas.mp4    https://www.pexels.com/video/7672116/
+  videos/ba_straddle.mp4            https://www.pexels.com/video/34470419/
+  videos/ba_apoyo_silla.mp4         https://www.pexels.com/video/8436001/
+  videos/hs_pica.mp4                https://www.pexels.com/video/6739117/
+
+De Mixkit, con la licencia Stock Video Free License (https://mixkit.co/license/#videoFree):
+  videos/supinas_anillas.mp4        https://mixkit.co/free-stock-video/gymnast-man-training-for-a-competition-46371/
+  videos/circulos_brazos.mp4        https://mixkit.co/free-stock-video/a-young-woman-doing-circular-movements-with-his-arms-before-52118/
 
 ----------------------------------------------------------------------
 

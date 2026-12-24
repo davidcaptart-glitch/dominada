@@ -1,30 +1,49 @@
 // Service worker de Dominada: guarda la app para usarla sin conexión.
 // Al cambiar cualquier archivo, sube VERSION aquí y VERSION_APP en js/comun.js (las pruebas lo comprueban).
-const VERSION = "dominada-v13";
+const VERSION = "dominada-v14";
 // La cámara (20 MB) se guarda aparte y solo si se usa: así no se vuelve a bajar con cada versión. Si cambia vendor/pose, sube el número.
 const CAMARA = "dominada-camara-1", ES_CAMARA = url => url.pathname.includes("/vendor/pose/");
-// Los clips de ejemplo (unos 3 MB) también van aparte: se bajan al abrir la app por primera vez y se quedan entre versiones. Si cambias alguno, sube el número.
+// Los clips de ejemplo (unos 4 MB) también van aparte: se bajan al abrir la app por primera vez y se quedan entre versiones. Si cambias alguno, sube el número.
 const CLIPS = "dominada-clips-1", ES_CLIP = url => url.pathname.includes("/videos/");
 const VIDEOS = [
+  "videos/apoyo_anillas.mp4",
+  "videos/apoyo_paralelas.mp4",
   "videos/australiano_elevado.mp4",
+  "videos/ba_apoyo_silla.mp4",
   "videos/ba_lateral.mp4",
   "videos/ba_lateral_estrella.mp4",
+  "videos/ba_straddle.mp4",
   "videos/banco.mp4",
+  "videos/banco_rodillas.mp4",
+  "videos/bulgara.mp4",
+  "videos/circulos_brazos.mp4",
+  "videos/elev_paralelas.mp4",
   "videos/elev_rodillas.mp4",
+  "videos/flex_anillas.mp4",
   "videos/flex_declinadas.mp4",
   "videos/flex_inclinadas.mp4",
   "videos/flex_pared.mp4",
+  "videos/flex_rodillas.mp4",
+  "videos/flex_una_mano.mp4",
   "videos/flexiones.mp4",
   "videos/fondos.mp4",
+  "videos/fondos_anillas.mp4",
   "videos/gato.mp4",
   "videos/hs_libre.mp4",
+  "videos/hs_pica.mp4",
   "videos/hspu_pica.mp4",
+  "videos/mu_anillas.mp4",
   "videos/mu_completo.mp4",
+  "videos/mu_negativo_anillas.mp4",
   "videos/pl_rana.mp4",
   "videos/plancha.mp4",
   "videos/pronas.mp4",
   "videos/puente.mp4",
+  "videos/puente_una.mp4",
+  "videos/remo_anillas.mp4",
   "videos/sentadilla.mp4",
+  "videos/supinas.mp4",
+  "videos/supinas_anillas.mp4",
   "videos/zancada_atras.mp4"
 ];
 const SHELL = [

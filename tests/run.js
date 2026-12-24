@@ -648,7 +648,7 @@ for (const d of Dibujo.DIBUJOS) {
     t(`clip ${v}: en sw.js y con su licencia`, sw.includes(`"videos/${v}.mp4"`) && lic.includes(`videos/${v}.mp4 `));
   }
   t("clips: ninguno sobra", hay.every(f => usados.has(f.replace(".mp4", ""))) && (sw.match(/"videos\//g) || []).length === usados.size, hay.join());
-  t("clips: una variante no sale con el vídeo de otra", videoDe("Muscle-up en anillas") === null && videoDe("toString") === null && videoDe(undefined) === null);
+  t("clips: una variante no sale con el vídeo de otra", videoDe("Muscle-up en anillas") !== videoDe("Muscle-up") && videoDe("Muscle-up con banda") === null && videoDe("toString") === null && videoDe(undefined) === null);
   t("clips: una versión nueva no los borra", /k !== CLIPS/.test(sw));
 }
 

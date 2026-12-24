@@ -65,8 +65,8 @@ seguridad** de vez en cuando).
   Usa la frontal con el mayor ángulo que ofrezca el móvil, enseña la imagen sin recortar y avisa si no se te ve entero.
   Cada regla está en `REGLAS` de `js/pose.js`. El vídeo no se graba ni sale del móvil: `index.html` impide conectarse a otros
   sitios, y eso bloquea también el registro de uso que MediaPipe envía a Google. No quites esa línea.
-- **Clips.** 20 ejercicios tienen un vídeo corto en bucle, todos con el mismo aspecto (fondo oscuro, luz cálida y contorno
-  lima). Se bajan solos la primera vez, unos 2 MB, y funcionan sin conexión. Si cambias uno, sube el número de `CLIPS` en `sw.js`.
+- **Clips.** 41 ejercicios tienen un vídeo corto en bucle, todos con el mismo aspecto (fondo oscuro, luz cálida y contorno
+  lima). Se bajan solos la primera vez, unos 4 MB, y funcionan sin conexión. Si cambias uno, sube el número de `CLIPS` en `sw.js`.
 - **Pantalla grande.** En el PC o con el móvil tumbado, el entrenador se reparte a lo ancho. Desde el PC se puede abrir en otra
   ventana o enviar a una pantalla que encuentre el navegador (Presentation API). Desde el móvil, duplicando la pantalla.
   Teclas: Intro sigue, espacio pausa y F pone pantalla completa.

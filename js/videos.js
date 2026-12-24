@@ -20,6 +20,27 @@ export const VIDEOS = {
   "Plancha lateral": "ba_lateral",
   "Plancha lateral con pierna elevada": "ba_lateral_estrella",
   "Postura de la rana": "pl_rana",
-  "Gato y vaca": "gato"
+  "Gato y vaca": "gato",
+  "Dominadas supinas": "supinas",
+  "Dominadas en anillas": "supinas_anillas",
+  "Remo inclinado en anillas": "remo_anillas",
+  "Flexiones de rodillas": "flex_rodillas",
+  "Flexiones en anillas": "flex_anillas",
+  "Flexión a una mano": "flex_una_mano",
+  "Fondos en banco con rodillas dobladas": "banco_rodillas",
+  "Apoyo en paralelas": "apoyo_paralelas",
+  "Apoyo en paralelas con hombros bajos": "apoyo_paralelas",
+  "Apoyo en anillas": "apoyo_anillas",
+  "Fondos en anillas": "fondos_anillas",
+  "Sentadilla búlgara": "bulgara",
+  "Puente a una pierna": "puente_una",
+  "Elevaciones de rodillas en paralelas": "elev_paralelas",
+  "Muscle-up en anillas": "mu_anillas",
+  "Muscle-up negativo en anillas": "mu_negativo_anillas",
+  "Bandera abierta": "ba_straddle",
+  "Plancha lateral con pies en una silla": "ba_apoyo_silla",
+  "Pica en el suelo": "hs_pica",
+  "Aguante en pica": "hs_pica",
+  "Círculos de brazos": "circulos_brazos"
 };
 export const videoDe = nombre => (Object.hasOwn(VIDEOS, nombre) ? `videos/${VIDEOS[nombre]}.mp4` : null);
