@@ -3,7 +3,7 @@ import * as L from "./logica.js";
 import * as DB from "./db.js";
 import * as Suite from "./suite.js";
 import { A, $app, esc, uLargo, hoy, fechaLarga, objetivoTxt, guardarEstado, guardarBorrador, ir, pantalla } from "./comun.js";
-import { movimientoHTML } from "./musculos.js";
+import { movimientoHTML } from "./movimiento.js";
 import { tecnicaTxt } from "./pose.js";
 import { apuntar } from "./guion.js";
 import { recordsSesionHTML } from "./semana.js";

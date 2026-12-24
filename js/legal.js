@@ -32,12 +32,14 @@ export const vPrivacidad = () => `<header class="cab"><p class="fecha">${volver(
     <p>Tus días, tu equipo, tu nivel, tus sesiones y, si lo apuntas, tu peso. Está en el navegador de este móvil. Quien hace la app no lo recibe ni puede verlo.</p>
     <h3>La cámara</h3>
     <p>Es opcional y el móvil te pide permiso. La imagen se analiza en el propio móvil: no se graba, no se guarda y no se envía. El micrófono no se usa. Solo se guarda el resultado, por ejemplo cuántas repeticiones han sido completas.</p>
+    <h3>La pantalla grande</h3>
+    <p>Si pasas el entreno a la tele o a otra ventana, solo sale el ejercicio, la cuenta y los consejos. La imagen de la cámara no. Si duplicas la pantalla del móvil, sale todo lo que se vea en él.</p>
     <h3>La voz</h3>
     <p>La pone tu móvil. La app elige una voz que funcione sin conexión; si no tienes ninguna en español, el navegador puede usar una por internet y enviarle la frase que va a decir, como «Flexiones, 8 repeticiones». Puedes quitar la voz en Ajustes.</p>
     <h3>Plato</h3>
     <p>Si usas Plato en este mismo navegador, puede leer tus entrenos de las últimas 4 semanas y los previstos para las 2 siguientes. Dominada lee de Plato si hay carrera o déficit de calorías esos días. Todo ocurre dentro del móvil. Tu peso no se comparte.</p>
     <h3>Internet</h3>
-    <p>La app se conecta para descargarse, actualizarse y bajar la cámara la primera vez. Está alojada en GitHub Pages, que, como cualquier web, ve la dirección IP desde la que entras. GitHub lo explica en su propia política de privacidad.</p>
+    <p>La app se conecta para descargarse, actualizarse, bajar los vídeos de ejemplo y bajar la cámara la primera vez. Está alojada en GitHub Pages, que, como cualquier web, ve la dirección IP desde la que entras. GitHub lo explica en su propia política de privacidad.</p>
     <h3>Tus copias</h3>
     <p>La copia de seguridad y el archivo para Plato los creas tú y decides dónde van. No están cifrados: quien los tenga puede leerlos.</p>
     <h3>Borrarlo todo</h3>

@@ -34,6 +34,36 @@ Los archivos se usan sin cambios.
 
 ----------------------------------------------------------------------
 
+Clips de ejemplo (videos/). Todos están modificados: recortados, en bucle, sin sonido, con el fondo oscurecido,
+otra luz y un contorno verde. Quienes salen en ellos no tienen relación con Dominada ni la recomiendan.
+
+De Wikimedia Commons, de Danielflefil, con licencia CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+Estas dos versiones modificadas se comparten con esa misma licencia:
+  videos/hspu_pica.mp4    https://commons.wikimedia.org/wiki/File:Pike_Push_Ups.gif
+  videos/sentadilla.mp4   https://commons.wikimedia.org/wiki/File:Bodyweight_Squats.gif
+
+De Pexels, con la licencia de Pexels (https://www.pexels.com/license/):
+  videos/pronas.mp4                 https://www.pexels.com/video/26586395/
+  videos/mu_completo.mp4            https://www.pexels.com/video/4804760/
+  videos/elev_rodillas.mp4          https://www.pexels.com/video/4804761/
+  videos/australiano_elevado.mp4    https://www.pexels.com/video/14531909/
+  videos/hs_libre.mp4               https://www.pexels.com/video/8859854/
+  videos/fondos.mp4                 https://www.pexels.com/video/4804773/
+  videos/banco.mp4                  https://www.pexels.com/video/8858139/
+  videos/flex_pared.mp4             https://www.pexels.com/video/5034563/
+  videos/flex_inclinadas.mp4        https://www.pexels.com/video/4804783/
+  videos/flexiones.mp4              https://www.pexels.com/video/5034568/
+  videos/flex_declinadas.mp4        https://www.pexels.com/video/8171386/
+  videos/zancada_atras.mp4          https://www.pexels.com/video/5025761/
+  videos/puente.mp4                 https://www.pexels.com/video/6525487/
+  videos/plancha.mp4                https://www.pexels.com/video/7801972/
+  videos/ba_lateral.mp4             https://www.pexels.com/video/5837628/
+  videos/ba_lateral_estrella.mp4    https://www.pexels.com/video/5837628/
+  videos/pl_rana.mp4                https://www.pexels.com/video/6799574/
+  videos/gato.mp4                   https://www.pexels.com/video/7531372/
+
+----------------------------------------------------------------------
+
 Letras: Geist (fonts/geist.woff2) e Instrument Serif (fonts/instrument-serif-italica.woff2), de Google Fonts, sin cambios.
 
 Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)

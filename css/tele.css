@@ -1,0 +1,25 @@
+/* Dominada · la segunda pantalla: se lee desde el otro lado de la habitación */
+.tele { background: #0A0B0D; color: #fff; overflow: hidden; cursor: default; }
+.tele main { max-width: none; height: 100dvh; padding: 4vmin 5vmin; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 5vmin; align-items: center; }
+.tele section { text-align: center; }
+.tele p { margin: 1.2vmin 0; font-size: 3.4vmin; line-height: 1.3; }
+.tele p:empty { display: none; }
+.tele h1 { font-size: 8vmin; margin: 1vmin 0; }
+.tele #figura { display: grid; place-items: center; }
+.tele #figura:empty { display: none; }
+.tele #figura:empty + section { grid-column: 1 / -1; }
+.tele #figura .dibujo { width: min(100%, 88dvh); max-width: none; }
+.tele #cad { color: #C9CCD1; }
+.tele #meta { color: var(--lima); font-weight: 700; font-size: 5vmin; }
+.tele .anillo { width: 38vmin; margin: 2vmin auto; }
+.tele .anillo[hidden] { display: none; }
+.tele .anillo strong { font-size: 17vmin; }
+.tele .anillo small { font-size: 2.8vmin; color: #C9CCD1; }
+.tele #consejo { font-size: 4.6vmin; font-weight: 700; }
+.tele #consejo.mal { color: #FFB4AC; }
+.tele #despues { color: #C9CCD1; border-top: 1px solid #3A3E44; padding-top: 2vmin; }
+@media (orientation: portrait) {
+  .tele main { grid-template-columns: minmax(0, 1fr); align-content: center; }
+  .tele #figura .dibujo { width: min(100%, 44dvh); }
+}
+.tele .dibujo .d-brazo { stroke: var(--lima); }

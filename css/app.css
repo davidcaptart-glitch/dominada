@@ -340,8 +340,53 @@ main a.btn { color: var(--tinta); }
   #guia .btn { padding-block: 9px; }
 }
 
+/* Pantalla grande (PC, tele o móvil tumbado) sin cámara: el movimiento a un lado y lo demás al otro */
+.otra { text-align: left; border-top: 1px solid #3A3E44; margin-top: 10px; padding-top: 10px; }
+.entrena { color-scheme: dark; }
+#guia .otra summary { cursor: pointer; font-weight: 600; color: #fff; }
+#guia .arriba { flex-wrap: wrap; column-gap: 14px; }
+@media (orientation: landscape) and (min-width: 640px) {
+  .entrena:not(.viva) #guia > * { max-width: min(1500px, 94vw); }
+  .entrena:not(.viva) #guia .abajo { max-width: min(620px, 94vw); }
+  .entrena:not(.viva) #guia .medio:has(> .duo) { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-auto-rows: auto; align-content: center; column-gap: 5vw; }
+  .entrena:not(.viva) #guia .medio:has(> .duo) > * { grid-column: 2; margin-block: 0; }
+  .entrena:not(.viva) #guia .medio > .duo { display: contents; }
+  .entrena:not(.viva) #guia .medio > .duo .dibujo { grid-column: 1; grid-row: 1 / span 7; align-self: center; justify-self: center; width: min(100%, 100dvh - 210px); max-width: none; }
+  .entrena:not(.viva) #guia .medio > .duo .anillo { grid-column: 2; width: min(38dvh, 340px); max-width: none; margin: 1.5dvh auto; }
+  .entrena:not(.viva) #guia .medio > .duo .anillo strong { font-size: min(17dvh, 150px); }
+  /* Descanso: lo que viene, a la izquierda y en grande */
+  .entrena:not(.viva) #guia .medio:has(> .despues) { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-content: center; column-gap: 5vw; }
+  .entrena:not(.viva) #guia .medio:has(> .despues) > * { grid-column: 2; margin-block: 4px; }
+  .entrena:not(.viva) #guia .medio > .despues { grid-column: 1; grid-row: 1 / span 7; align-self: center; display: flex; flex-direction: column-reverse; gap: 8px; border: 0; padding: 0; text-align: center; }
+  .entrena:not(.viva) #guia .medio > .despues .dibujo { width: min(100%, 100dvh - 400px); min-width: 130px; max-width: none; }
+  .entrena:not(.viva) #guia .medio:has(> .despues) > .anillo { width: min(30dvh, 260px); margin: 4px auto; }
+  .entrena:not(.viva) #guia .medio:has(> .despues) > .anillo strong { font-size: min(13dvh, 112px); }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 560px) {
+  .entrena:not(.viva) #guia .arriba .btn { padding-block: 2px; }
+  .entrena:not(.viva) #guia .abajo { max-width: 94vw; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .entrena:not(.viva) #guia .medio > .duo .dibujo { width: min(100%, 100dvh - 112px); }
+  .entrena:not(.viva) #guia .medio > .despues .dibujo { width: min(100%, 100dvh - 220px); }
+  .entrena:not(.viva) #guia .medio .tec { display: none; }
+  .entrena:not(.viva) #guia .medio:has(> .despues) > .anillo small { font-size: 11px; }
+  .entrena:not(.viva) #guia h1 { font-size: 26px; }
+  .entrena:not(.viva) #guia .consejo { font-size: 18px; }
+}
+@media (orientation: landscape) and (min-width: 1000px) and (min-height: 600px) {
+  .entrena:not(.viva) #guia .medio { font-size: 22px; }
+  .entrena:not(.viva) #guia h1 { font-size: 56px; }
+  .entrena:not(.viva) #guia h2 { font-size: 44px; }
+  .entrena:not(.viva) #guia :is(.cad, .meta-g) { font-size: 26px; }
+  .entrena:not(.viva) #guia .consejo { font-size: 32px; }
+  .entrena:not(.viva) #guia .despues h3 { font-size: 34px; margin: 4px 0; }
+  .entrena:not(.viva) #guia .despues .tec { font-size: 18px; }
+  .entrena:not(.viva)[data-fase=inicio] #guia .medio, .entrena:not(.viva)[data-fase=fin] #guia .medio { max-width: 760px; }
+}
+
 /* Figura animada de cada ejercicio */
 .dibujo { display: block; width: 100%; max-width: 220px; margin: 0 auto; }
+.clip { aspect-ratio: 1; max-width: 300px; object-fit: cover; border-radius: var(--radio); background: #0A0B0D; }
+.entrena video.clip { position: static; display: block; height: auto; transform: none; object-position: center; }
 .dibujo polyline { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 .dibujo .d-tronco { stroke-width: 10; }
 .dibujo .d-brazo { stroke: var(--plan); stroke-width: 6; }

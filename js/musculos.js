@@ -1,15 +1,12 @@
 /* Dominada · silueta muscular y ficha de ejercicio. */
 import * as L from "./logica.js";
 import * as P from "./plazos.js";
-import { dibujoHTML } from "./dibujo.js";
+import { movimientoHTML } from "./movimiento.js";
 import { A, esc, SERIES_TXT, enLista, hoy } from "./comun.js";
 
 export const nombreMusculo = id => A.cat.musculos.nombres[id];
 const minus = id => nombreMusculo(id).toLowerCase();
 export const seriesTxt = n => `${String(Math.round(n * 2) / 2).replace(".", ",")} ${n === 1 ? "serie" : "series"}`;
-
-/** Figura animada del ejercicio; quieta (principio y final) si el móvil pide menos movimiento. */
-export const movimientoHTML = e => dibujoHTML(e, matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 /** Silueta de frente y de espalda. niveles = { musculo: 0..3 }. Con `tocar`, cada músculo responde al toque. */
 export function siluetaHTML(niveles, etiqueta, tocar = false) {

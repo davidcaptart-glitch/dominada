@@ -4,8 +4,9 @@
 import * as Pose from "./pose.js";
 import * as Guion from "./guion.js";
 import * as Camara from "./camara.js";
-import { movimientoHTML } from "./musculos.js";
-import { pitar, silbato } from "./sesion.js";
+import { movimientoHTML } from "./movimiento.js";
+import * as Pantallas from "./pantallas.js";
+import { pitar, silbato, prepararAudio } from "./sesion.js";
 import { A, esc, uLargo, objetivoTxt, guardarBorrador, guardarEstado, aviso, ir, pantalla } from "./comun.js";
 
 const PREPARA = 5, PREPARA_NUEVO = 10, SIN_MOVERSE = 10000;
@@ -35,6 +36,7 @@ export function vEntrenador() {
 export function arrancar() {
   if (!A.borrador) return;
   G = { fase: "inicio", camara: "no" };
+  Pantallas.abrir(() => { if (G?.fase === "inicio") pintarGuia(); }, tecla);
   pintarGuia();
   clearInterval(reloj);
   reloj = setInterval(tic, 100);
@@ -42,10 +44,12 @@ export function arrancar() {
 export function parar() {
   if (!G) return;
   clearInterval(reloj); G = null;
+  Pantallas.cerrar();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   Camara.apagar();
   window.speechSynthesis?.cancel();
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible" && G) pausar(true); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible" && G && !(G.camara !== "si" && Pantallas.conectada())) pausar(true); });
 
 /* ---------- Pasar de una fase a otra ---------- */
 const enMs = seg => Date.now() + seg * 1000;
@@ -109,6 +113,7 @@ function pausar(si) {
 
 /* ---------- Reloj ---------- */
 function tic() {
+  if (G && A.borrador) aTele();
   if (!G || G.pausa || !A.borrador) return;
   if (G.fase === "serie") return ticSerie();
   if (!G.hasta) return;
@@ -215,6 +220,11 @@ export async function pulsar(que) {
       if (G.fase === "descanso") return seguir();
       if (G.fase !== "serie") return;
       return terminarSerie(ejer().unidad === "seg" ? Math.floor((Date.now() - G.desde) / 1000) || null : G.n || null);
+    case "completa": return Pantallas.completa();
+    case "ventana": if (!Pantallas.otraVentana()) aviso("El navegador ha bloqueado la ventana. Permite las ventanas emergentes de esta página."); return;
+    case "tele":
+      try { await Pantallas.aLaTele(); } catch (err) { if (err.name !== "NotAllowedError") aviso("No he podido conectar con esa pantalla."); }
+      return;
     case "mas30": G.hasta += 30000; G.total = Math.max(G.total, (G.hasta - Date.now()) / 1000); return;
     case "pausa": return pausar(!G.pausa);
     case "saltar":
@@ -229,6 +239,48 @@ export async function pulsar(que) {
       return vivo() && pintarGuia();
   }
 }
+
+/** Teclado del PC o mando de la tele. Los botones enfocados siguen respondiendo como siempre. */
+document.addEventListener("keydown", ev => {
+  if (!G || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest?.("button, input, a") || document.querySelector("dialog[open]")) return;
+  if (tecla(ev.key)) { ev.preventDefault(); prepararAudio(); }
+});
+function tecla(k) {
+  if (!G) return false;
+  const que = { " ": "pausa", MediaPlayPause: "pausa", Enter: G.fase === "inicio" ? "iniciar" : "ya", ArrowRight: "ya", f: "completa", F: "completa" }[k];
+  if (!que || (G.camara === "cargando" && que === "iniciar")) return false;
+  pulsar(que === "ya" && G.pausa ? "pausa" : que);
+  return true;
+}
+
+/* ---------- Segunda pantalla ---------- */
+let enviado = "", cuandoEnvio = 0;
+/** Lo que se ve en la tele. Se manda si cambia y, si no, cada 2 segundos para que sepa que seguimos aquí. */
+function aTele() {
+  const b = A.borrador, e = G.toca && b.ejercicios[G.toca.i], n = $("g-n")?.textContent ?? "", total = G.fase === "serie" ? e.objetivo : G.total;
+  const serie = () => ({ cad: serieTxt(G.toca), titulo: e.nombre, meta: objetivoTxt(e) + (e.lado ? " por lado" : ""), ejercicio: e });
+  let m = { fase: G.fase, titulo: b.nombre, texto: "Dale a iniciar en el otro dispositivo.", numero: "" };
+  if (G.fase === "calienta") { const x = b.calentamiento.movimientos[G.m]; m = { fase: G.fase, cad: "Calentamiento", titulo: x.nombre, texto: x.tecnica, numero: n, pie: "segundos", ejercicio: x }; }
+  else if (G.fase === "lista") m = { fase: G.fase, ...serie(), texto: e.tecnica, numero: n, pie: "prepárate" };
+  else if (G.fase === "serie") m = { fase: G.fase, ...serie(), numero: n, pie: e.modo === "prueba" ? uLargo(e.unidad) : `de ${e.objetivo}`, consejo: G.consejo || (G.regla ? "" : e.unidad === "seg" ? "Aguanta y respira" : ""), mal: !!G.consejo };
+  else if (G.fase === "descanso") { const s = Guion.siguiente(b), x = s && b.ejercicios[s.i]; m = { fase: G.fase, titulo: "Descansa", numero: n, pie: "segundos", ejercicio: x, despues: x ? `Después: ${x.nombre} · ${serieTxt(s)} · ${objetivoTxt(x)}` : "" }; }
+  else if (G.fase === "fin") m = { fase: G.fase, titulo: "¡Sesión terminada!", texto: "Buen trabajo.", numero: "" };
+  else if (G.fase === "apuntando") return;
+  if (G.pausa) Object.assign(m, { cad: "En pausa", numero: "", consejo: "", texto: "" });
+  m.parte = total && n !== "" && !(G.fase === "serie" && e.modo === "prueba") ? Number(n) / total : 0;
+  m.ejercicio = m.ejercicio ? { pasoId: m.ejercicio.pasoId || m.ejercicio.id, nombre: m.ejercicio.nombre } : null;
+  const t = JSON.stringify(m);
+  if (t === enviado && Date.now() - cuandoEnvio < 2000) return;
+  enviado = t; cuandoEnvio = Date.now();
+  Pantallas.enviar(m);
+}
+const pantallasHTML = () => {
+  const pc = Pantallas.enPC(), tele = Pantallas.hayTele();
+  return `<details class="otra"><summary>Verlo en la tele o en otra pantalla</summary>
+    ${tele ? boton("tele", "Enviar a una pantalla") : ""}${pc ? boton("ventana", "Abrir en otra ventana") : ""}
+    ${pc ? `<p>Lleva la ventana a la otra pantalla y haz clic en ella para verla completa. Con el teclado: <b>Intro</b> sigue, <b>espacio</b> pausa y <b>F</b> pone pantalla completa.</p>`
+      : `<p><b>Desde el móvil:</b> duplica su pantalla en la tele y ponlo en horizontal. En Android se llama Enviar pantalla, Transmitir o Smart View; en iPhone, Duplicar pantalla.</p>`}</details>`;
+};
 
 /* ---------- Dibujo ---------- */
 const LARGO = 2 * Math.PI * 54;
@@ -260,7 +312,7 @@ export function pintarGuia() {
   if (!g || !G || !A.borrador) return;
   $("entrena").dataset.fase = G.fase;
   g.innerHTML = `<div class="arriba"><button class="btn texto" data-acc="salir-guia">✕ Salir</button>
-      ${G.fase === "fin" ? "" : `<button class="btn texto" data-acc="guia" data-q="voz" aria-pressed="${A.estado.config.voz !== false}">${A.estado.config.voz === false ? "Voz apagada" : "Voz encendida"}</button>`}</div>
+      ${G.fase === "fin" ? "" : `<button class="btn texto" data-acc="guia" data-q="voz" aria-pressed="${A.estado.config.voz !== false}">${A.estado.config.voz === false ? "Voz apagada" : "Voz encendida"}</button>`}${Pantallas.puedeCompleta() ? `<button class="btn texto" data-acc="guia" data-q="completa">Pantalla completa</button>` : ""}</div>
     ${G.pausa ? `<div class="medio"><h1>En pausa</h1>${G.fase === "serie" ? "<p>Esta serie empezará de nuevo.</p>" : ""}</div><div class="abajo">${boton("pausa", "Seguir", "suave")}</div>` : DIBUJA[G.fase]?.() ?? ""}`;
   if (G.visto !== null && G.hasta) reloj1(G.visto, G.visto / G.total);
 }
@@ -273,7 +325,7 @@ const DIBUJA = {
         <ul class="claves-g"><li><b>Con cámara</b> te ves, cuenta tus repeticiones y te corrige. Hoy sabe mirar ${ve} de ${n} ejercicios; en los demás, la voz marca el ritmo.</li>
           <li><b>Coloca el móvil</b> con la pantalla hacia ti, lo más cerca que puedas mientras se te vea entero: te aviso si falta algo. Para flexiones o plancha, mejor tumbado.</li>
           <li><b>El vídeo no se graba</b> ni sale de tu móvil.</li></ul>
-        <p class="nota">La cámara puede equivocarse: es una ayuda, no sustituye a un profesional. Si algo te duele, para.</p></div>
+        <p class="nota">La cámara puede equivocarse: es una ayuda, no sustituye a un profesional. Si algo te duele, para.</p>${pantallasHTML()}</div>
       <div class="abajo">${carga ? `<p class="carga" role="status">Preparando la cámara… La primera vez baja unos 20 MB.</p>` : boton("iniciar-camara", "Iniciar con cámara", "suave") + boton("iniciar", "Iniciar sin cámara")}</div>`;
   },
   calienta() {

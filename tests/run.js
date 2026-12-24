@@ -12,6 +12,7 @@ import { frontalAmplia } from "../js/camara.js";
 import * as M from "../js/marcas.js";
 import * as Peso from "../js/peso.js";
 import * as Dibujo from "../js/dibujo.js";
+import { VIDEOS, videoDe } from "../js/videos.js";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const leer = f => JSON.parse(readFileSync(join(raiz, "data", f), "utf8"));
@@ -611,6 +612,7 @@ t("próximas 4 semanas, de lunes a lunes", prox.map(s => s.lunes).join() === "20
   const lee = f => readFileSync(join(raiz, f), "utf8"), js = readdirSync(join(raiz, "js")).map(f => [f, lee("js/" + f)]);
   t("privacidad: la app solo se conecta a su sitio", /connect-src 'self'"/.test(lee("index.html")));
   t("privacidad: nada graba, envía ni llama fuera", js.every(([, s]) => !/https?:\/\/(?!www\.w3\.org)|sendBeacon|XMLHttpRequest|WebSocket|MediaRecorder|toDataURL|toBlob/.test(s)), js.filter(([, s]) => /https?:/.test(s)).map(x => x[0]).join());
+  t("privacidad: a la tele no va la cámara ni el peso", !/video|lienzo|peso|foto/i.test(/function aTele\(\)[\s\S]*?\n}/.exec(lee("js/entrenador.js"))[0]) && /connect-src 'self'"/.test(lee("tele.html")));
   t("privacidad: la cámara va sin micrófono", js.every(([, s]) => (s.match(/getUserMedia\(\{[^}]*/g) || []).every(x => x.includes("audio: false"))));
 }
 
@@ -636,9 +638,23 @@ for (const d of Dibujo.DIBUJOS) {
   t(`dibujo ${d}: tiempos bien repartidos`, enMarcha.every(m => m[1].split(";").length === m[2].split(";").length && m[2].startsWith("0;") && m[2].endsWith(";1")));
 }
 
+/* --- Clips de ejemplo --- */
+{
+  const sw = readFileSync(join(raiz, "sw.js"), "utf8"), lic = readFileSync(join(raiz, "LICENCIAS.txt"), "utf8"), hay = readdirSync(join(raiz, "videos")), usados = new Set(Object.values(VIDEOS));
+  const nombres = new Set([...[...cat.cadenas, ...cat.figuras].flatMap(c => c.pasos).flatMap(p => p.variantes.map(v => v.nombre || p.nombre)), ...cat.movilidad.movimientos.map(m => m.nombre)]);
+  for (const [nombre, v] of Object.entries(VIDEOS)) {
+    t(`clip: «${nombre}» es un ejercicio que existe`, nombres.has(nombre));
+    t(`clip ${v}: está, es mp4 y pesa poco`, hay.includes(v + ".mp4") && (b => b.subarray(4, 8).toString() === "ftyp" && b.length < 400000)(readFileSync(join(raiz, `videos/${v}.mp4`))));
+    t(`clip ${v}: en sw.js y con su licencia`, sw.includes(`"videos/${v}.mp4"`) && lic.includes(`videos/${v}.mp4 `));
+  }
+  t("clips: ninguno sobra", hay.every(f => usados.has(f.replace(".mp4", ""))) && (sw.match(/"videos\//g) || []).length === usados.size, hay.join());
+  t("clips: una variante no sale con el vídeo de otra", videoDe("Muscle-up en anillas") === null && videoDe("toString") === null && videoDe(undefined) === null);
+  t("clips: una versión nueva no los borra", /k !== CLIPS/.test(sw));
+}
+
 /* --- PWA: todo lo de la app está en el service worker --- */
 const sw = readFileSync(join(raiz, "sw.js"), "utf8");
-const archivos = ["index.html", "manifest.webmanifest", ...readdirSync(join(raiz, "data")).map(f => "data/" + f),
+const archivos = ["index.html", "tele.html", "LICENCIAS.txt", "manifest.webmanifest", ...readdirSync(join(raiz, "data")).map(f => "data/" + f),
   ...readdirSync(join(raiz, "js")).map(f => "js/" + f), ...readdirSync(join(raiz, "css")).map(f => "css/" + f)];
 for (const f of archivos) t(`sw.js guarda ${f}`, sw.includes(`"${f}"`));
 

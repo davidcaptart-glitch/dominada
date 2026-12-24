@@ -31,7 +31,7 @@ export function vAjustes() {
       <button class="btn" data-acc="para-plato">Descargar entrenos para Plato</button>
       <button class="btn peligro" data-acc="borrar">Borrar todo y empezar de cero</button>
     </section>
-    <section><h2>Salud y privacidad</h2><ul class="lista-m enlaces"><li><a href="#salud">Antes de entrenar: avisos de salud</a></li><li><a href="#privacidad">Privacidad: qué se guarda y qué no</a></li></ul></section>
+    <section><h2>Salud y privacidad</h2><ul class="lista-m enlaces"><li><a href="#salud">Antes de entrenar: avisos de salud</a></li><li><a href="#privacidad">Privacidad: qué se guarda y qué no</a></li><li><a href="LICENCIAS.txt" target="_blank" rel="noopener">Créditos y licencias</a></li></ul></section>
     <p class="nota centro">Dominada · versión ${VERSION_APP}</p>`;
 }
 export function paraPlato() {

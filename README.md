@@ -19,6 +19,8 @@ seguridad** de vez en cuando).
 | `js/peso.js` | Peso corporal: apuntarlo y leerlo junto al progreso. Sin DOM |
 | `js/entrenador.js` | El entrenador: lleva la sesión con voz, silbato, cuenta y descansos |
 | `js/guion.js` | Qué serie toca y cómo se apunta. Sin DOM |
+| `js/movimiento.js`, `js/videos.js`, `videos/` | Cómo se ve un ejercicio: el clip si lo hay (por nombre exacto) y, si no, la figura. Autores en `LICENCIAS.txt` |
+| `js/pantallas.js`, `tele.html`, `js/tele.js` | El entreno en otra pantalla: ventana del PC o tele. Solo se envía lo que se lee en el entrenador |
 | `js/dibujo.js` | Figura animada de cada ejercicio, hecha con ángulos del cuerpo. Sin DOM |
 | `js/pose.js` | Reglas de cada ejercicio para contar y corregir a partir de los puntos del cuerpo. Sin DOM |
 | `js/camara.js`, `vendor/pose/` | La cámara y MediaPipe Pose (Apache 2.0). 20 MB que solo se bajan al usar la cámara |
@@ -63,6 +65,11 @@ seguridad** de vez en cuando).
   Usa la frontal con el mayor ángulo que ofrezca el móvil, enseña la imagen sin recortar y avisa si no se te ve entero.
   Cada regla está en `REGLAS` de `js/pose.js`. El vídeo no se graba ni sale del móvil: `index.html` impide conectarse a otros
   sitios, y eso bloquea también el registro de uso que MediaPipe envía a Google. No quites esa línea.
+- **Clips.** 20 ejercicios tienen un vídeo corto en bucle, todos con el mismo aspecto (fondo oscuro, luz cálida y contorno
+  lima). Se bajan solos la primera vez, unos 2 MB, y funcionan sin conexión. Si cambias uno, sube el número de `CLIPS` en `sw.js`.
+- **Pantalla grande.** En el PC o con el móvil tumbado, el entrenador se reparte a lo ancho. Desde el PC se puede abrir en otra
+  ventana o enviar a una pantalla que encuentre el navegador (Presentation API). Desde el móvil, duplicando la pantalla.
+  Teclas: Intro sigue, espacio pausa y F pone pantalla completa.
 - **Plato.** Si lo usas en el mismo navegador, avisa de carreras duras y puedes aplazar la pierna ese día; sus hitos se
   reajustan. Con déficit de calorías, «Fácil» suma la mitad y la descarga llega antes. Sin Plato, todo funciona igual.
 - **Calentamiento.** De 3 a 5 minutos, opcional, con las zonas que pide la sesión (y la figura, si toca).
