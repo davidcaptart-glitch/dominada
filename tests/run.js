@@ -411,6 +411,9 @@ t("próximas 4 semanas, de lunes a lunes", prox.map(s => s.lunes).join() === "20
   const c = Suite.carga(cat, est4, [ses(mas(-1), "tiron"), ses(mas(-40), "tiron"), ses(mas(-3), "empuje", { minutos: 600 }), ses(mas(-4), "empuje", { minutos: 1 })], lun);
   t("suite: lo hecho lleva minutos si son creíbles", deDia(c, mas(-1)).minutos === 45 && deDia(c, mas(-1)).estado === "realizada" && !deDia(c, mas(-3)).minutos && !deDia(c, mas(-4)).minutos);
   t("suite: no manda lo antiguo", !deDia(c, mas(-40)));
+  const m = deDia(c, mas(-1)).marcas;
+  t("suite: lo hecho lleva el nivel de cada ejercicio, el de la gráfica", m.length > 0 && m.every(x => x.nombre && Math.abs(x.nivel - Math.max(...L.historial(cat, [ses(mas(-1), "tiron")], x.cadena).map(h => h.nivel))) < 0.01), JSON.stringify(m));
+  t("suite: lo previsto no lleva marcas", c.filter(x => x.estado === "planificada").every(x => !x.marcas));
   t("suite: previstos en el orden de la rotación", [0, 1, 3, 4, 7].map(n => deDia(c, mas(n)).sesion).join() === "tiron,empuje,pierna,tiron_empuje,tiron");
   t("suite: los días sin entreno son descanso", deDia(c, mas(2)).tipo === "descanso" && c.filter(x => x.estado === "planificada").length === 14);
   t("suite: avisa de la pierna prevista", deDia(c, mas(3)).grupos.includes("pierna") && !deDia(c, mas(0)).grupos.includes("pierna"));

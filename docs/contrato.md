@@ -51,6 +51,7 @@ Una entrada por día con entreno, realizado o planificado:
 | `grupos` | lista de `espalda`, `biceps`, `pecho`, `triceps`, `hombro`, `pierna`, `core` | Lo que se ha trabajado |
 | `seriesEfectivas` | entero | Series con al menos 1 rep o 1 s |
 | `intensidad` | `suave` · `media` · `dura` | Dura: la mitad o más de los ejercicios marcados «Duro» o de prueba. Suave: descarga o todo «Fácil» |
+| `marcas` | lista, opcional | En lo realizado, por ejercicio: `cadena`, `nombre` y `nivel`, el mismo de la gráfica de progreso. Plato lo usa para ver si la fuerza sube |
 | `piernaDura` | booleano | Pierna en «Duro» o de prueba; Zancada lo usa para no poner series o tiradas largas justo después |
 
 Ejemplo (es lo que devuelve `cargaDelDia()` hoy):

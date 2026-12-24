@@ -10,10 +10,19 @@ const DIAS_SIN_PIERNA = 8;   // si hace más que no entrenas pierna, ya no se pr
 /* ---------- Lo que se cuenta a Plato ---------- */
 const conPierna = cadenas => cadenas.some(c => L.PIERNA.includes(c));
 
+/** Hasta dónde llegó cada ejercicio (el mismo `nivel` de la gráfica de progreso), para que Plato vea si subes. */
+function marcas(cat, sesion) {
+  const l = [...new Set(sesion.ejercicios.map(e => e.cadena))].flatMap(c => {
+    const h = L.historial(cat, [sesion], c);
+    return h.length ? [{ cadena: c, nombre: L.cadena(cat, c).nombre, nivel: Math.round(Math.max(...h.map(x => x.nivel)) * 100) / 100 }] : [];
+  });
+  return l.length ? { marcas: l } : {};
+}
+
 /** Los días con entreno, hechos y previstos, y los de descanso que vienen. */
 export function carga(cat, estado, sesiones, hoy) {
   const datos = sesiones.filter(s => s.fecha <= hoy && s.fecha >= L.sumarDias(hoy, -ATRAS)).map(s => {
-    const c = L.cargaDelDia(s);
+    const c = { ...L.cargaDelDia(s), ...marcas(cat, s) };
     // Si se apuntó todo al final o se quedó abierta, el reloj de la sesión no vale: Plato lo calcula por las series
     const fiable = s.minutos >= Math.max(5, c.seriesEfectivas) && s.minutos <= 30 + c.seriesEfectivas * 8;
     return fiable ? { ...c, minutos: s.minutos } : c;
