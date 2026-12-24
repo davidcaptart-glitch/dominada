@@ -60,7 +60,7 @@ export function vSemana(param) {
   const dif = s.series - s.antes, ahora = lunes === esta;
   const cifra = (n, t) => `<li><strong>${n}</strong><span>${t}</span></li>`;
   const sig = ahora ? P.proximasSemanas(A.cat, A.estado, A.sesiones, hoy(), 1)[0] : null;
-  return `<header class="cab"><p class="fecha"><a href="#progreso">← Progreso</a></p><h1>${ahora ? "Esta semana" : lunes === L.sumarDias(esta, -7) ? "Semana pasada" : "Tu semana"}</h1>
+  return `<header class="cab"><p class="fecha"><a href="#progreso">← Progreso</a></p><h1>${ahora ? "Esta <em>semana</em>" : lunes === L.sumarDias(esta, -7) ? "Semana <em>pasada</em>" : "Tu <em>semana</em>"}</h1>
       <p class="sub">Del ${esc(fechaCorta(lunes))} al ${esc(fechaCorta(L.sumarDias(lunes, 6)))}</p></header>
     ${semanasHTML(lunes)}
     ${!s.sesiones.length ? `<p class="nota">${ahora ? "Aún no has entrenado esta semana." : "Esta semana no entrenaste. No pasa nada: el plan te espera donde lo dejaste."}</p>` : `

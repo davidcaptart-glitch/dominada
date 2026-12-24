@@ -614,6 +614,16 @@ t("próximas 4 semanas, de lunes a lunes", prox.map(s => s.lunes).join() === "20
   t("privacidad: la cámara va sin micrófono", js.every(([, s]) => (s.match(/getUserMedia\(\{[^}]*/g) || []).every(x => x.includes("audio: false"))));
 }
 
+/* --- Página de presentación --- */
+{
+  const h = readFileSync(join(raiz, "landing/index.html"), "utf8"), ids = [...h.matchAll(/data-dibujo="(\w+)"/g)].map(x => x[1]);
+  const pasos = [...cat.cadenas, ...cat.figuras].flatMap(c => c.pasos);
+  t("presentación: todas las figuras tienen dibujo", ids.length >= 8 && ids.every(id => pasos.some(p => p.id === id) && Dibujo.dibujoDe({ pasoId: id })), ids.join());
+  t("presentación: las cifras son las de verdad", h.includes(`${pasos.length} ejercicios`) && h.includes(`En ${pasos.filter(p => Pose.reglaDe({ pasoId: p.id, nombre: p.nombre })).length} ejercicios cuenta`) && cat.figuras.length === 8);
+  t("letras: están guardadas y van sin conexión", (fs => fs.length === 2 && fs.every(f => readFileSync(join(raiz, f)).subarray(0, 4).toString() === "wOF2" && readFileSync(join(raiz, "sw.js"), "utf8").includes(`"${f}"`)))([...readFileSync(join(raiz, "css/letras.css"), "utf8").matchAll(/url\("\.\.\/(.+?)"\)/g)].map(x => x[1])));
+  t("presentación: no carga nada de fuera", !/(src|href)="https?:/.test(h) && !/https?:/.test(readFileSync(join(raiz, "landing/landing.css"), "utf8") + readFileSync(join(raiz, "css/letras.css"), "utf8")));
+}
+
 /* --- Figuras animadas --- */
 for (const c of [...cat.cadenas, ...cat.figuras]) for (const p of c.pasos) for (const v of p.variantes) {
   const nombre = v.nombre || p.nombre, d = Dibujo.dibujoDe({ pasoId: p.id, nombre });

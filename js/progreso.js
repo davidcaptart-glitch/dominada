@@ -24,7 +24,7 @@ export function vProgreso() {
   }).join("");
   const hist = A.sesiones.slice(0, 20).map(s => `
     <details class="hist"><summary><b>${esc(s.nombre)}</b><span>${esc(fechaLarga(s.fecha))}</span></summary>${cambiosHTML(s.cambios)}</details>`).join("");
-  return `<header class="cab"><h1>Progreso</h1><p class="sub">${A.sesiones.length} ${A.sesiones.length === 1 ? "sesión hecha" : "sesiones hechas"}</p></header>
+  return `<header class="cab"><h1>Tu <em>progreso</em></h1><p class="sub">${A.sesiones.length} ${A.sesiones.length === 1 ? "sesión hecha" : "sesiones hechas"}</p></header>
     ${semanasHTML()}
     ${recordsHTML()}
     ${mapaHTML()}

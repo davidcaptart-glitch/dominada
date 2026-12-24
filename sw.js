@@ -1,6 +1,6 @@
 // Service worker de Dominada: guarda la app para usarla sin conexión.
 // Al cambiar cualquier archivo, sube VERSION aquí y VERSION_APP en js/comun.js (las pruebas lo comprueban).
-const VERSION = "dominada-v11";
+const VERSION = "dominada-v12";
 // La cámara (20 MB) se guarda aparte y solo si se usa: así no se vuelve a bajar con cada versión. Si cambia vendor/pose, sube el número.
 const CAMARA = "dominada-camara-1", ES_CAMARA = url => url.pathname.includes("/vendor/pose/");
 const SHELL = [
@@ -8,6 +8,7 @@ const SHELL = [
   "index.html",
   "manifest.webmanifest",
   "css/app.css",
+  "css/letras.css",
   "js/ajustes.js",
   "js/alta.js",
   "js/app.js",
@@ -36,6 +37,8 @@ const SHELL = [
   "data/figuras.json",
   "data/movilidad.json",
   "data/musculos.json",
+  "fonts/geist.woff2",
+  "fonts/instrument-serif-italica.woff2",
   "icons/icon.svg",
   "icons/icon-192.png",
   "icons/icon-512.png",

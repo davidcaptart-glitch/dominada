@@ -22,7 +22,7 @@ export function vArbol() {
         <button data-acc="nodo" data-cadena="${c.id}" data-paso="${i}" aria-label="${esc(`${c.nombre}, paso ${i + 1}: ${p.nombre}. ${texto}${i === meta ? `. Lo pide ${f.nombre}` : ""}`)}">${i < s.paso ? "✓" : i + 1}</button></li>`;
     }).join("")}</ol></div>`;
   }).join("");
-  return `<header class="cab"><h1>Tu árbol</h1><p class="sub">Toca un paso para ver qué es y cómo se supera.</p></header>
+  return `<header class="cab"><h1>Tu <em>árbol</em></h1><p class="sub">Toca un paso para ver qué es y cómo se supera.</p></header>
     <h2>Figuras</h2><p class="nota">El plazo es una estimación con tu nivel y tus días de ahora.</p>
     <div class="figuras">${figuras}</div>
     <h2>Cadenas</h2>

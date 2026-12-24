@@ -6,7 +6,7 @@ import { equipoHTML, diasHTML, tiempoHTML, nivelHTML } from "./alta.js";
 
 export function vAjustes() {
   const c = A.estado.config;
-  return `<header class="cab"><h1>Ajustes</h1></header>
+  return `<header class="cab"><h1>Tus <em>ajustes</em></h1></header>
     <section><h2>Equipamiento</h2><div class="lista" data-zona="equipo">${equipoHTML(c.equipo)}</div></section>
     <section><h2>Días de entreno</h2><div data-zona="dias">${diasHTML(c.dias)}</div></section>
     <section><h2>Tiempo por sesión</h2>${tiempoHTML(c.minutos || 60)}<p class="nota">Si una sesión no cabe, algunos ejercicios pasan de 3 a 2 series. No se quita ninguno.</p></section>

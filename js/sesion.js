@@ -249,7 +249,7 @@ export function vResumen() {
   const s = A.resumen || A.sesiones[0];
   if (!s) return vHoy();
   const series = s.ejercicios.reduce((a, e) => a + e.series.length, 0);
-  return `<header class="cab"><p class="fecha">${esc(fechaLarga(s.fecha))}</p><h1>Sesión hecha</h1>
+  return `<header class="cab"><p class="fecha">${esc(fechaLarga(s.fecha))}</p><h1>Sesión <em>hecha</em></h1>
     <p class="sub">${esc(s.nombre)} · ${series} ${series === 1 ? "serie" : "series"}${s.minutos ? ` · ${s.minutos} min` : ""}</p></header>
     ${recordsSesionHTML(s)}
     <h2>Así queda tu plan</h2>

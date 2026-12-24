@@ -43,7 +43,7 @@ export function vAlta() {
     <div class="portada">
       ${logo(72)}
       <h1>Dominada</h1>
-      <p class="grande">Calistenia desde cero, al ritmo que marque tu cuerpo.</p>
+      <p class="grande">Calistenia desde cero, <em>a tu ritmo.</em></p>
       <ul class="claves">
         <li><b>Te hace un plan</b> hacia lo que quieres conseguir, con etapas, plazos e hitos semanales.</li>
         <li><b>Mide tu nivel real</b> con una prueba en la primera sesión.</li>
@@ -52,7 +52,8 @@ export function vAlta() {
       </ul>
       <p class="nota">Sin cuenta. Todo se guarda en este móvil y funciona sin conexión. <a href="#privacidad">Privacidad</a></p>
     </div>
-    <button class="btn principal" data-acc="alta-sig">Empezar</button>`;
+    <button class="btn principal" data-acc="alta-sig">Empezar</button>
+    <p class="nota centro solo-web"><a href="landing/#instalar">Cómo instalarla en el móvil</a></p>`;
   if (paso === 1) cuerpo = `
     <h2>Antes de entrenar</h2>
     <div class="legal">${saludHTML()}</div>

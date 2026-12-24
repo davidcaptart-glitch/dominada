@@ -12,7 +12,7 @@ export function vHoy() {
   let html = `<header class="cab"><p class="fecha">${esc(fechaLarga(f))}</p>`;
 
   if (A.borrador) {
-    html += `<h1>Sesión a medias</h1></header>
+    html += `<h1>Sesión <em>a medias</em></h1></header>
       <div class="tarjeta"><p>Tienes <b>${esc(A.borrador.nombre)}</b> sin terminar.</p>
       <button class="btn principal" data-acc="entrenador">▶ Seguir con el entrenador</button>
       <button class="btn" data-acc="seguir">Seguir con la lista</button>
@@ -20,14 +20,14 @@ export function vHoy() {
     return html;
   }
   if (hecha) {
-    html += `<h1>Hecho ✓</h1><p class="sub">${esc(hecha.nombre)}</p></header>
+    html += `<h1>Hoy, <em>hecho</em> ✓</h1><p class="sub">${esc(hecha.nombre)}</p></header>
       ${semanaHTML()}
       ${cambiosHTML(hecha.cambios)}
       <p class="nota centro">Próxima: <b>${esc(plan.nombre)}</b> ${esc(cuando(proximaTras(f), f))}.</p>`;
     return html;
   }
   if (!plan.entrena) {
-    html += `<h1>Hoy descansas</h1>
+    html += `<h1>Hoy <em>descansas</em></h1>
       <p class="sub">${plan.proxima ? `Próxima: <b>${esc(plan.nombre)}</b> ${esc(cuando(plan.proxima, f))}.` : "No tienes días marcados."}</p></header>
       <p class="nota">Descansar también es entrenar: es cuando el cuerpo se adapta.</p>
       ${avisoPlanHTML()}
@@ -37,7 +37,7 @@ export function vHoy() {
       <button class="btn" data-acc="empezar-guia">Entrenar hoy igualmente</button>`;
     return html;
   }
-  html += `<h1>${esc(plan.nombre)}</h1><p class="sub">${L.minutosDe(plan.sesion.ejercicios)} min aprox.</p></header>
+  html += `<h1>Hoy toca <em>${esc(plan.nombre.charAt(0).toLowerCase() + plan.nombre.slice(1))}</em></h1><p class="sub">${L.minutosDe(plan.sesion.ejercicios)} min aprox.</p></header>
     ${avisoPlanHTML()}
     ${consejoHTML(f)}
     ${sesionPrevia(plan.sesion)}

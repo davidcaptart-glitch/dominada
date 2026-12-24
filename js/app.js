@@ -39,6 +39,7 @@ async function iniciar() {
     navigator.serviceWorker.ready.then(r => r.active?.postMessage("revisar")).catch(() => {});
   }
 }
+let ultima = null;
 function pintar() {
   const pedida = (location.hash.slice(1) || "hoy").split("/");
   const [ruta, param] = A.estado || ["salud", "privacidad"].includes(pedida[0]) ? pedida : ["alta"];   // sin configurar, solo esas dos
@@ -51,6 +52,9 @@ function pintar() {
   $nav.querySelectorAll("a").forEach(a => a.classList.toggle("activo", a.getAttribute("href") === "#" + ({ figura: "arbol", cadena: "progreso", semana: "progreso", salud: "ajustes", privacidad: "ajustes" }[ruta] || ruta)));
   const vistas = { alta: vAlta, hoy: vHoy, sesion: vSesion, entrenador: vEntrenador, resumen: vResumen, plan: vPlan, arbol: vArbol, figura: vFigura, progreso: vProgreso, cadena: vCadena, semana: vSemana, ajustes: vAjustes, salud: vSalud, privacidad: vPrivacidad };
   $app.innerHTML = (vistas[ruta] || vHoy)(param);
+  // Se anima al cambiar de pantalla, no al repintar la misma. El entrenador no: es fijo a pantalla completa
+  $app.classList.toggle("entra", ruta !== "entrenador" && location.hash !== ultima);
+  ultima = location.hash;
   window.scrollTo(0, 0);
   Suite.publicar(A.cat, A.estado, A.sesiones, VERSION_APP, hoy());
   if (ruta === "ajustes") estadoPersistencia();

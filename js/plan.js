@@ -52,7 +52,7 @@ export function vPlan() {
   const { dias } = A.estado.config, proximas = P.proximasSemanas(A.cat, A.estado, A.sesiones, hoy());
   const f = A.estado.figura && L.figura(A.cat, A.estado.figura), p = f && P.prevision(A.cat, A.estado, f.id);
   const meta = !f ? "Fuerza general" : A.estado.logros?.[f.id] ? `${f.nombre}: conseguida ★` : p.sinEquipo ? `Preparar ${f.nombre}` : `${f.nombre} en ${plazoTxt(p.semanas)}`;
-  return `<header class="cab"><h1>Tu plan</h1><p class="meta-plan">${esc(meta)}</p><p class="sub">${L.diasTxt(dias.length)} por semana · unos ${P.minutosSesion(A.cat, A.estado)} min por sesión</p>
+  return `<header class="cab"><h1>Tu <em>plan</em></h1><p class="meta-plan">${esc(meta)}</p><p class="sub">${L.diasTxt(dias.length)} por semana · unos ${P.minutosSesion(A.cat, A.estado)} min por sesión</p>
       <p class="nota">${dias.map(d => L.DIAS[d].toLowerCase()).join(", ")} · <a href="#ajustes">Cambiar</a></p></header>
     ${semanaHTML(true)}
     <a class="btn principal" href="#hoy">Ir a la sesión</a>

@@ -30,6 +30,8 @@ seguridad** de vez en cuando).
 | `data/movilidad.json` | El calentamiento: movimientos, zonas que preparan y qué zonas pide cada cadena y figura |
 | `data/musculos.json` | Nombres de los músculos y silueta (licencia MIT, ver `LICENCIAS.txt`) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Para instalarla y usarla sin conexión |
+| `landing/` | Página de presentación, con las instrucciones para instalarla. Usa las figuras de `js/dibujo.js` |
+| `css/letras.css`, `fonts/` | Las letras Geist e Instrument Serif, compartidas por la app y la presentación (licencia OFL, ver `LICENCIAS.txt`) |
 | `docs/contrato.md` | Qué datos comparte con Plato, que coordina la suite |
 | `tests/run.js` | Las pruebas |
 
